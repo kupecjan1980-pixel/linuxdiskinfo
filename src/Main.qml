@@ -22,6 +22,9 @@ ApplicationWindow {
     readonly property int characterWidth: anime ? Math.min(Math.round(Math.max(width, height) * 0.328),
                                                            Math.round(width * 0.42)) : 0
     property bool helpVisible: false
+    readonly property var hw: disk && disk.hardware ? disk.hardware : ({})
+    readonly property bool hasChip: !!(hw.controller || hw.dram)
+    readonly property bool hasMedia: !!(hw.nand || hw.cache)
 
     color: c.window
     Material.theme: c.dark ? Material.Dark : Material.Light
@@ -119,6 +122,7 @@ ApplicationWindow {
                     }
                     ToolButton { text: qsTr("Refresh"); onClicked: monitor.refresh(true); ToolTip.visible: hovered; ToolTip.text: "F5" }
                     ToolButton { text: qsTr("Themes"); onClicked: picker.open(); ToolTip.visible: hovered; ToolTip.text: "T, [ ]" }
+                    ToolButton { text: "ⓘ"; onClicked: { aboutDialog.showUpdateNotes = false; aboutDialog.open() } ToolTip.visible: hovered; ToolTip.text: qsTr("About and updates") }
                     ToolButton { text: "?"; onClicked: win.helpVisible = !win.helpVisible }
                 }
 
@@ -221,6 +225,19 @@ ApplicationWindow {
                         ValueBox { text: win.disk ? win.disk.standard : ""; Layout.columnSpan: 3 }
                         FieldLabel { text: qsTr("Features") }
                         ValueBox { text: win.disk ? win.disk.features : ""; Layout.columnSpan: 3 }
+
+                        // What the drive is built from; rows without anything
+                        // known are left out.
+                        FieldLabel { text: qsTr("Product"); visible: !!win.hw.product }
+                        ValueBox { text: win.hw.product || ""; tip: win.hw.notes || ""; Layout.columnSpan: 3; visible: !!win.hw.product }
+                        FieldLabel { text: qsTr("Controller"); visible: win.hasChip }
+                        ValueBox { text: win.hw.controller || "----"; visible: win.hasChip }
+                        FieldLabel { text: qsTr("DRAM"); visible: win.hasChip }
+                        ValueBox { text: win.hw.dram || "----"; numeric: true; visible: win.hasChip }
+                        FieldLabel { text: qsTr("NAND"); visible: win.hasMedia }
+                        ValueBox { text: win.hw.nand || "----"; visible: win.hasMedia }
+                        FieldLabel { text: qsTr("Cache"); visible: win.hasMedia }
+                        ValueBox { text: win.hw.cache || "----"; numeric: true; visible: win.hasMedia }
                     }
                 }
 
@@ -265,6 +282,37 @@ ApplicationWindow {
             }
         }
 
+        // A new version: say so, with its notes one click away.
+        Rectangle {
+            visible: ["available", "downloading", "installed"].indexOf(updater.state) >= 0
+                     && !picker.visible && !aboutDialog.visible && !updateDismissed
+            property bool updateDismissed: false
+            id: updateBanner
+            anchors.horizontalCenter: panel.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 18
+            width: Math.min(panel.width - 40, updateRow.implicitWidth + 32)
+            height: updateRow.implicitHeight + 20
+            radius: theme.radius
+            color: theme.accent
+            z: 5
+            RowLayout {
+                id: updateRow
+                anchors.centerIn: parent
+                spacing: 10
+                Label {
+                    color: theme.accentForeground
+                    text: updater.state === "installed" ? qsTr("Version %1 is installed.").arg(updater.latest)
+                        : updater.state === "downloading" ? qsTr("Downloading version %1…").arg(updater.latest)
+                        : qsTr("Version %1 is available.").arg(updater.latest)
+                }
+                Button { text: qsTr("What's new"); onClicked: { aboutDialog.showUpdateNotes = true; aboutDialog.open() } }
+                Button { text: qsTr("Restart"); visible: updater.state === "installed"; highlighted: true; onClicked: updater.restart() }
+                Button { text: qsTr("Install"); visible: updater.state === "available" && updater.canInstall; onClicked: updater.install() }
+                ToolButton { text: "✕"; onClicked: updateBanner.updateDismissed = true }
+            }
+        }
+
         Rectangle {
             id: toast
             property alias text: toastLabel.text
@@ -299,5 +347,9 @@ ApplicationWindow {
     }
 
     ThemePicker { id: picker }
-    Component.onCompleted: if (startWithThemes) picker.open()
+    AboutDialog { id: aboutDialog }
+    Component.onCompleted: {
+        if (startWithThemes) picker.open()
+        if (startWithAbout) aboutDialog.open()
+    }
 }

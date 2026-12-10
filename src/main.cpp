@@ -18,17 +18,20 @@
 #include "skins.h"
 #include "theme.h"
 #include "translator.h"
+#include "updater.h"
 
-static const char *Version = "0.1.0";
+static const char *Version = "0.2.0";
 
 static int usage(QTextStream &out) {
     out << "LinuxDiskInfo Anime Edition " << Version << "\n\n"
-        << "  linuxdiskinfo [open] [--disk N] [--themes]\n"
+        << "  linuxdiskinfo [open] [--disk N] [--themes] [--about]\n"
         << "                                     open the window (on drive N, or the theme picker)\n"
         << "  linuxdiskinfo list [--json]        print every drive's health\n"
         << "  linuxdiskinfo themes [--json]      list installed themes\n"
         << "  linuxdiskinfo themes download <Shizuku|KureiKei|Aoi>\n"
-        << "  linuxdiskinfo themes import <zip or folder>\n";
+        << "  linuxdiskinfo themes import <zip or folder>\n"
+        << "  linuxdiskinfo update [--check]     install the newest release (or only report it)\n"
+        << "  linuxdiskinfo --version\n";
     return 0;
 }
 
@@ -95,11 +98,48 @@ static int themes(QGuiApplication &app, const QStringList &args) {
     return 0;
 }
 
+static int update(QGuiApplication &app, bool checkOnly) {
+    Updater updater(Version);
+    QTextStream out(stdout), err(stderr);
+    QObject::connect(&updater, &Updater::changed, &app, [&] {
+        const QString state = updater.state();
+        if (state == "uptodate") {
+            out << "linuxdiskinfo " << Version << " is the newest version.\n";
+            app.exit(0);
+        } else if (state == "available" && (checkOnly || !updater.canInstall())) {
+            out << updater.notes() << "\n\n";
+            out << "Version " << updater.latest() << " is available"
+                << (updater.canInstall() ? ".\n" : "; update the package to get it.\n");
+            out.flush();
+            app.exit(0);
+        } else if (state == "available") {
+            out << updater.notes() << "\n\n";
+            out.flush();
+            updater.install();
+        } else if (state == "installed") {
+            out << "Installed " << updater.latest() << ".\n";
+            app.exit(0);
+        } else if (state == "error") {
+            err << updater.message() << "\n";
+            app.exit(1);
+        }
+    });
+    // The command line installs because it was asked to, whatever the
+    // setting, and --check never installs.
+    updater.setAutoInstall(false);
+    QTimer::singleShot(0, &updater, &Updater::check);
+    return app.exec();
+}
+
 int main(int argc, char *argv[]) {
     // Options without a command (--disk 2) belong to the window.
     QString command = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString("open");
     if (command == "-h" || command == "--help")
         command = "help";
+    else if (command == "--version") {
+        printf("linuxdiskinfo %s\n", Version);
+        return 0;
+    }
     else if (command.startsWith('-'))
         command = "open";
     if (command != "open" || qEnvironmentVariableIsSet("LINUXDISKINFO_SNAPSHOT"))
@@ -119,6 +159,8 @@ int main(int argc, char *argv[]) {
         return list(args.contains("--json"));
     if (command == "themes")
         return themes(app, args);
+    if (command == "update")
+        return update(app, args.contains("--check"));
     if (command != "open") {
         QTextStream out(stdout);
         return usage(out), command == "help" || command == "--help" || command == "-h" ? 0 : 1;
@@ -133,6 +175,8 @@ int main(int argc, char *argv[]) {
     if (const int i = args.indexOf("--disk"); i > 0)
         monitor.setCurrent(args.value(i + 1).toInt() - 1);
 
+    // Made before the engine, so it outlives the window that binds to it.
+    Updater updater(Version);
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
@@ -141,6 +185,11 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("skins", &skins);
     engine.rootContext()->setContextProperty("appVersion", QString(Version));
     engine.rootContext()->setContextProperty("startWithThemes", args.contains("--themes"));
+    engine.rootContext()->setContextProperty("startWithAbout", args.contains("--about"));
+    engine.rootContext()->setContextProperty("updater", &updater);
+    // A newer drive database explains more parts; read the drives again.
+    QObject::connect(&updater, &Updater::databaseChanged, &monitor, [&] { monitor.refresh(false); });
+    QTimer::singleShot(8000, &updater, &Updater::check);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

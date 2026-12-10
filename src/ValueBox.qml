@@ -4,15 +4,19 @@ import QtQuick.Layouts
 
 // A value in a framed box, as CrystalDiskInfo shows its details.
 Rectangle {
-    property alias text: value.text
+    property string text
+
     property bool numeric: false
+    // Extra explanation shown on hover (and marked with ⓘ).
+    property string tip: ""
 
-    // Names and modes get more room than the counters beside them.
-    Layout.horizontalStretchFactor: numeric ? 2 : 3
-
-    Layout.fillWidth: true
+    // Counters sit in a narrow column; names, modes and mount points take
+    // the rest of the width.
+    readonly property bool narrow: numeric && Layout.columnSpan === 1
+    Layout.fillWidth: !narrow
+    Layout.preferredWidth: narrow ? 112 : 160
+    Layout.maximumWidth: narrow ? 112 : Number.POSITIVE_INFINITY
     Layout.preferredHeight: 24
-    Layout.minimumWidth: 90
     color: win.c.listBg1
     opacity: win.anime ? 0.92 : 1
     border.color: win.c.listLine1
@@ -20,6 +24,7 @@ Rectangle {
 
     Label {
         id: value
+        text: parent.tip !== "" ? parent.text + "  ⓘ" : parent.text
         anchors.fill: parent
         anchors.leftMargin: 6
         anchors.rightMargin: 6
@@ -28,8 +33,9 @@ Rectangle {
         elide: Text.ElideRight
         color: win.c.listText1
         font.pixelSize: 13
-        ToolTip.visible: truncated && hover.hovered
-        ToolTip.text: text
+        ToolTip.visible: (truncated || parent.tip !== "") && hover.hovered
+        ToolTip.text: parent.tip !== "" ? (truncated ? text + "\n\n" : "") + parent.tip : text
+        ToolTip.delay: 300
         HoverHandler { id: hover }
     }
 }

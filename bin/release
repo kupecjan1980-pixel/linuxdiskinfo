@@ -1,0 +1,35 @@
+#!/bin/sh
+# Publishes the version in src/main.cpp as a GitHub release: tags it, builds
+# the binaries the updater installs (one per Qt minor version: this
+# machine's, and Fedora's on FEDORA_HOST through bin/build-fedora), and
+# attaches them with that version's notes from CHANGELOG.md.
+#   bin/release [fedora-host]
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+FEDORA_HOST="${1:-bazzite@100.110.202.42}"
+cd "$ROOT"
+
+VERSION="$(sed -n 's/^static const char \*Version = "\(.*\)";/\1/p' src/main.cpp)"
+grep -q "^## $VERSION " CHANGELOG.md || { echo "CHANGELOG.md has no entry for $VERSION" >&2; exit 1; }
+ARCH="$(uname -m)"
+OUT="$ROOT/build/release"
+rm -rf "$OUT" && mkdir -p "$OUT"
+
+bin/test >/dev/null
+bin/build >/dev/null
+QT_HERE="$(qmake6 -query QT_VERSION | cut -d. -f1,2)"
+cp build/linuxdiskinfo "$OUT/linuxdiskinfo-$ARCH-qt$QT_HERE"
+
+bin/build-fedora "$FEDORA_HOST" >/dev/null
+QT_FEDORA="$(ssh "$FEDORA_HOST" "rpm -q --qf '%{VERSION}' qt6-qtbase" | cut -d. -f1,2)"
+if [ "$QT_FEDORA" != "$QT_HERE" ]; then
+    scp -q "$FEDORA_HOST:.cache/linuxdiskinfo-src/build/linuxdiskinfo" "$OUT/linuxdiskinfo-$ARCH-qt$QT_FEDORA"
+fi
+
+awk -v v="$VERSION" '$0 ~ "^## "v" " {on=1; next} /^## / {on=0} on' CHANGELOG.md > "$OUT/notes.md"
+git tag -f "v$VERSION" >/dev/null
+git push -q origin HEAD "v$VERSION" --force
+gh release create "v$VERSION" --title "LinuxDiskInfo Anime Edition $VERSION" --notes-file "$OUT/notes.md" \
+    "$OUT"/linuxdiskinfo-*
+echo "Released $VERSION"
