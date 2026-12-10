@@ -1,20 +1,142 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- An opened hard disk with an M.2 SSD lying across it, drawn in a
+       cartoon style: thick ink outlines, flat cel shading, white highlights. -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#8fd3ff"/>
-      <stop offset="1" stop-color="#2f80ed"/>
+    <linearGradient id="case" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e9eef3"/>
+      <stop offset="0.55" stop-color="#b9c3cd"/>
+      <stop offset="1" stop-color="#8d99a6"/>
     </linearGradient>
-    <radialGradient id="ball" cx="0.38" cy="0.32" r="0.75">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="0.35" stop-color="#9be7ff"/>
-      <stop offset="1" stop-color="#1c6fd8"/>
+    <linearGradient id="caseRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7d8996"/>
+      <stop offset="1" stop-color="#5d6875"/>
+    </linearGradient>
+    <radialGradient id="platter" cx="0.42" cy="0.38" r="0.68">
+      <stop offset="0" stop-color="#f4f8fc"/>
+      <stop offset="0.45" stop-color="#c6d2de"/>
+      <stop offset="0.8" stop-color="#93a3b4"/>
+      <stop offset="1" stop-color="#6f7f91"/>
     </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.42" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="0.58" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="arm" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f5f7f9"/>
+      <stop offset="1" stop-color="#a9b4bf"/>
+    </linearGradient>
+    <linearGradient id="pcb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3fbf6f"/>
+      <stop offset="1" stop-color="#1f8a4c"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffe9a3"/>
+      <stop offset="0.5" stop-color="#f2b935"/>
+      <stop offset="1" stop-color="#c98a12"/>
+    </linearGradient>
+    <linearGradient id="chip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3f4a"/>
+      <stop offset="1" stop-color="#1c1f26"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <clipPath id="platterClip"><circle cx="226" cy="214" r="146"/></clipPath>
   </defs>
-  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
-  <rect x="11" y="15" width="42" height="34" rx="5" fill="#ffffff" opacity="0.92"/>
-  <circle cx="32" cy="32" r="12" fill="#dfe9f5"/>
-  <circle cx="32" cy="32" r="2.5" fill="#9fb3c8"/>
-  <path d="M32 32 L45 41" stroke="#9fb3c8" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="47" cy="47" r="10" fill="url(#ball)" stroke="#ffffff" stroke-width="2"/>
-  <path d="M42.5 47.5 l3 3 l6 -6.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Hard disk -->
+  <g stroke="#26303c" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="248" cy="470" rx="190" ry="18" fill="#000" opacity="0.18" stroke="none" filter="url(#shadow)"/>
+    <rect x="40" y="34" width="384" height="430" rx="34" fill="url(#caseRim)" stroke-width="10"/>
+    <rect x="52" y="44" width="360" height="406" rx="26" fill="url(#case)" stroke-width="5"/>
+    <!-- casting highlight along the top-left edge, as if drawn with a white pen -->
+    <path d="M70 120 V84 Q70 62 92 62 H200" fill="none" stroke="#ffffff" stroke-width="7" opacity="0.9"/>
+    <!-- screws -->
+    <g fill="#d9e0e7" stroke-width="4">
+      <circle cx="80" cy="74" r="10"/><circle cx="384" cy="74" r="10"/>
+      <circle cx="80" cy="420" r="10"/><circle cx="384" cy="420" r="10"/>
+    </g>
+    <g stroke-width="3.5">
+      <path d="M74 68 l12 12 M86 68 l-12 12"/><path d="M378 68 l12 12 M390 68 l-12 12"/>
+      <path d="M74 414 l12 12 M86 414 l-12 12"/><path d="M378 414 l12 12 M390 414 l-12 12"/>
+    </g>
+
+    <!-- platter -->
+    <circle cx="226" cy="214" r="154" fill="#4e5b69" stroke-width="8"/>
+    <circle cx="226" cy="214" r="146" fill="url(#platter)" stroke="none"/>
+    <g clip-path="url(#platterClip)" stroke="none">
+      <rect x="40" y="30" width="380" height="380" fill="url(#sheen)" transform="rotate(-8 226 214)"/>
+      <rect x="40" y="30" width="380" height="380" fill="url(#sheen)" opacity="0.5" transform="rotate(-8 226 214) translate(-110 60)"/>
+    </g>
+    <g fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2">
+      <circle cx="226" cy="214" r="120"/><circle cx="226" cy="214" r="96"/><circle cx="226" cy="214" r="74"/>
+    </g>
+    <path d="M118 150 A126 126 0 0 1 190 96" fill="none" stroke="#ffffff" stroke-width="9" opacity="0.95"/>
+    <path d="M106 186 A126 126 0 0 1 110 170" fill="none" stroke="#ffffff" stroke-width="9" opacity="0.95"/>
+    <!-- spindle -->
+    <circle cx="226" cy="214" r="40" fill="#cfd8e1" stroke-width="7"/>
+    <circle cx="226" cy="214" r="20" fill="#8e9bab" stroke-width="5"/>
+    <g fill="#26303c" stroke="none">
+      <circle cx="226" cy="186" r="4"/><circle cx="250" cy="228" r="4"/><circle cx="202" cy="228" r="4"/>
+    </g>
+    <path d="M206 196 Q214 188 226 188" fill="none" stroke="#ffffff" stroke-width="5"/>
+
+    <!-- actuator arm, pivot at the lower right -->
+    <circle cx="350" cy="372" r="36" fill="#9aa6b2" stroke-width="7"/>
+    <path d="M330 350 L276 146 Q274 132 288 130 L300 129 Q312 130 313 144 L372 350 Z"
+          fill="url(#arm)" stroke-width="7"/>
+    <path d="M290 146 L342 334" fill="none" stroke="#ffffff" stroke-width="5" opacity="0.9"/>
+    <rect x="278" y="114" width="30" height="20" rx="4" fill="#5a6573" stroke-width="5"
+          transform="rotate(-14 293 124)"/>
+    <circle cx="350" cy="372" r="15" fill="#e3e8ee" stroke-width="5"/>
+    <!-- voice coil magnet -->
+    <path d="M318 410 Q350 446 392 416 L404 434 Q352 478 300 426 Z" fill="#4a5462" stroke-width="6"/>
+  </g>
+
+  <!-- M.2 SSD lying across the corner -->
+  <g transform="translate(300 330) rotate(-28)">
+    <rect x="-150" y="-26" width="320" height="96" rx="14" fill="#000" opacity="0.28" filter="url(#shadow)"
+          transform="translate(4 10) scale(0.94 0.8)"/>
+    <g stroke="#173826" stroke-linejoin="round" stroke-linecap="round">
+      <!-- board: notch for the screw on the left, contact edge with its key on the right -->
+      <path d="M-160 -40 H150 V-6 H140 V6 H150 V40 H-160 V12 A12 12 0 0 0 -160 -12 Z"
+            fill="url(#pcb)" stroke-width="8"/>
+      <!-- gold fingers -->
+      <g fill="url(#gold)" stroke="#8a5d0a" stroke-width="1.5">
+        <rect x="128" y="-34" width="18" height="6" rx="2"/><rect x="128" y="-24" width="18" height="6" rx="2"/>
+        <rect x="128" y="-14" width="10" height="6" rx="2"/>
+        <rect x="128" y="10" width="10" height="6" rx="2"/><rect x="128" y="20" width="18" height="6" rx="2"/>
+        <rect x="128" y="30" width="18" height="6" rx="2"/>
+      </g>
+      <!-- traces -->
+      <g fill="none" stroke="#7fe0a4" stroke-width="2.5" opacity="0.7">
+        <path d="M-120 30 H-60 L-50 20 H10"/><path d="M40 -30 H90 L100 -20 H124"/>
+        <path d="M70 30 H124"/><path d="M-130 -30 H-96"/>
+      </g>
+      <!-- controller and two flash chips -->
+      <rect x="-128" y="-24" width="52" height="48" rx="5" fill="url(#chip)" stroke-width="5"/>
+      <rect x="-62" y="-26" width="72" height="52" rx="5" fill="url(#chip)" stroke-width="5"/>
+      <rect x="22" y="-26" width="72" height="52" rx="5" fill="url(#chip)" stroke-width="5"/>
+      <g fill="none" stroke="#ffffff" stroke-width="3" opacity="0.55">
+        <path d="M-122 -16 H-96"/><path d="M-56 -18 H-24"/><path d="M28 -18 H60"/>
+      </g>
+      <!-- label sticker -->
+      <rect x="-54" y="6" width="56" height="14" rx="3" fill="#f4f6f8" stroke-width="3"/>
+      <circle cx="-102" cy="0" r="6" fill="#6b7280" stroke-width="2.5"/>
+      <!-- capacitors -->
+      <g fill="#c9a56a" stroke-width="2.5">
+        <rect x="102" y="-30" width="12" height="7" rx="1.5"/><rect x="102" y="22" width="12" height="7" rx="1.5"/>
+      </g>
+      <!-- board highlight -->
+      <path d="M-146 -32 H120" fill="none" stroke="#c8f5d8" stroke-width="5" opacity="0.9"/>
+    </g>
+  </g>
+
+  <!-- a little sparkle on the platter, the drawn kind -->
+  <g fill="#ffffff" stroke="#26303c" stroke-width="3" stroke-linejoin="round">
+    <path d="M150 112 L156 128 L172 134 L156 140 L150 156 L144 140 L128 134 L144 128 Z"/>
+  </g>
 </svg>
