@@ -53,7 +53,10 @@ public:
 
     Q_INVOKABLE void check();
     Q_INVOKABLE void install();
-    Q_INVOKABLE void restart();
+    // Starts the installed version with these arguments and quits.
+    Q_INVOKABLE void restart(const QStringList &arguments = {});
+    // The previous version when this start is the first after an update.
+    Q_INVOKABLE QString takeUpdatedFrom();
 
     // Helpers, public for the tests.
     static QString notesFor(const QString &changelog, const QString &version);

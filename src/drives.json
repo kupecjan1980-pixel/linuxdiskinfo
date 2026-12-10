@@ -1,20 +1,27 @@
 {
-  "version": 20261210,
-  "about": "What drives are built from, for the facts no interface reports. 'model' is a case-insensitive regular expression over the model string udisks reports. NVMe controllers and DRAM-less drives are detected from the drive itself and override this file.",
+  "version": 20261211,
+  "about": "What drives are built from, for the facts no interface reports. 'model' is a case-insensitive regular expression over the model string udisks reports (it may carry a brand prefix). 'dramSizes' maps nominal capacities in GB to the DRAM fitted; 'reported' lists fields taken from databases or listings rather than the maker or a teardown. NVMe controllers and DRAM-less drives are detected from the drive itself and override this file.",
   "drives": [
     {
       "model": "^MKNSSDTS\\d+[GT]B",
       "product": "Mushkin Tempest · M.2 2280, PCIe 3.0 x4",
       "controller": "InnoGrit IG5216 (Shasta+)",
       "dram": "None (HMB)",
-      "nand": "3D TLC"
+      "nand": "Intel 96-layer TLC",
+      "reported": [
+        "nand"
+      ]
     },
     {
       "model": "^TS\\d+GMTS430S",
       "product": "Transcend MTS430S · M.2 2242, SATA",
-      "controller": "Not published by Transcend",
-      "dram": "DDR3 (per Transcend)",
-      "nand": "3D TLC"
+      "controller": "Silicon Motion SM2258",
+      "dram": "DDR3",
+      "nand": "Micron 64-layer TLC",
+      "reported": [
+        "controller",
+        "nand"
+      ]
     },
     {
       "model": "^KINGSTON SNV2S",
@@ -54,14 +61,26 @@
       "product": "Samsung 970 EVO Plus · M.2 2280, PCIe 3.0 x4",
       "controller": "Samsung Phoenix",
       "dram": "LPDDR4",
-      "nand": "Samsung V-NAND TLC (92-layer, later 128-layer)"
+      "nand": "Samsung V-NAND TLC (92-layer, later 128-layer)",
+      "dramSizes": {
+        "250": "512 MB",
+        "500": "512 MB",
+        "1000": "1 GB",
+        "2000": "2 GB"
+      }
     },
     {
       "model": "Samsung SSD 980 PRO",
       "product": "Samsung 980 PRO · M.2 2280, PCIe 4.0 x4",
       "controller": "Samsung Elpis",
       "dram": "LPDDR4",
-      "nand": "Samsung 128-layer V-NAND TLC"
+      "nand": "Samsung 128-layer V-NAND TLC",
+      "dramSizes": {
+        "250": "512 MB",
+        "500": "512 MB",
+        "1000": "1 GB",
+        "2000": "2 GB"
+      }
     },
     {
       "model": "Samsung SSD 980 \\d",
@@ -75,21 +94,40 @@
       "product": "Samsung 990 PRO · M.2 2280, PCIe 4.0 x4",
       "controller": "Samsung Pascal",
       "dram": "LPDDR4",
-      "nand": "Samsung 176-layer V-NAND TLC"
+      "nand": "Samsung 176-layer V-NAND TLC",
+      "dramSizes": {
+        "1000": "1 GB",
+        "2000": "2 GB",
+        "4000": "4 GB"
+      }
     },
     {
       "model": "Samsung SSD 860 EVO",
       "product": "Samsung 860 EVO · SATA",
       "controller": "Samsung MJX",
       "dram": "LPDDR4",
-      "nand": "Samsung 64-layer V-NAND TLC"
+      "nand": "Samsung 64-layer V-NAND TLC",
+      "dramSizes": {
+        "250": "512 MB",
+        "500": "512 MB",
+        "1000": "1 GB",
+        "2000": "2 GB",
+        "4000": "4 GB"
+      }
     },
     {
       "model": "Samsung SSD 870 EVO",
       "product": "Samsung 870 EVO · SATA",
       "controller": "Samsung MKX",
       "dram": "LPDDR4",
-      "nand": "Samsung 128-layer V-NAND TLC"
+      "nand": "Samsung 128-layer V-NAND TLC",
+      "dramSizes": {
+        "250": "512 MB",
+        "500": "512 MB",
+        "1000": "1 GB",
+        "2000": "2 GB",
+        "4000": "4 GB"
+      }
     },
     {
       "model": "WD_BLACK SN850X",
@@ -138,14 +176,24 @@
       "product": "Samsung 970 EVO · M.2 2280, PCIe 3.0 x4",
       "controller": "Samsung Phoenix",
       "dram": "LPDDR4",
-      "nand": "Samsung 64-layer V-NAND TLC"
+      "nand": "Samsung 64-layer V-NAND TLC",
+      "dramSizes": {
+        "250": "512 MB",
+        "500": "512 MB",
+        "1000": "1 GB",
+        "2000": "2 GB"
+      }
     },
     {
       "model": "Samsung SSD 970 PRO",
       "product": "Samsung 970 PRO · M.2 2280, PCIe 3.0 x4",
       "controller": "Samsung Phoenix",
       "dram": "LPDDR4",
-      "nand": "Samsung 64-layer V-NAND MLC"
+      "nand": "Samsung 64-layer V-NAND MLC",
+      "dramSizes": {
+        "512": "512 MB",
+        "1000": "1 GB"
+      }
     },
     {
       "model": "WD Blue SN570",
@@ -235,8 +283,13 @@
       "model": "^INTEL SSDPEKNW",
       "product": "Intel 660p · M.2 2280, PCIe 3.0 x4",
       "controller": "Silicon Motion SM2263",
-      "dram": "DDR3 (256 MB)",
-      "nand": "Intel 64-layer QLC"
+      "dram": "DDR3",
+      "nand": "Intel 64-layer QLC",
+      "dramSizes": {
+        "512": "256 MB",
+        "1000": "256 MB",
+        "2000": "256 MB"
+      }
     },
     {
       "model": "^INTEL SSDPEKNU",

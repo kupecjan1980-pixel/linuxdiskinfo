@@ -17,6 +17,7 @@
 #include <QFileInfo>
 #include <QLocale>
 #include <QRegularExpression>
+#include <QUrl>
 
 using InterfaceMap = QMap<QString, QVariantMap>;
 using ObjectMap = QMap<QDBusObjectPath, InterfaceMap>;
@@ -423,8 +424,17 @@ void DiskMonitor::read() {
             interface = bus == "usb" ? "USB" : tr("Unknown");
         }
 
-        d["hardware"] = Hardware::describe(drive.value("Model").toString(), drive.value("Revision").toString(),
-                                           sysBlock, isNvme).toMap();
+        auto hardware = Hardware::describe(drive.value("Model").toString(), drive.value("Revision").toString(),
+                                           sysBlock, isNvme, kind != Health::Kind::Hdd, size).toMap();
+        // Everything a suggestion for the database needs, and nothing that
+        // identifies the user's drive (no serial number).
+        hardware["suggestUrl"] = QString("https://github.com/kupecjan1980-pixel/linuxdiskinfo/issues/new?title=%1&body=%2")
+            .arg(QString(QUrl::toPercentEncoding("Drive database: " + drive.value("Model").toString())),
+                 QString(QUrl::toPercentEncoding(QString("Model: %1\nFirmware: %2\nCapacity: %3\nInterface: %4\nController: %5\n\n"
+                                                         "What it is built from (controller, DRAM, NAND), with a source:\n")
+                     .arg(drive.value("Model").toString(), drive.value("Revision").toString(), Health::capacityText(size),
+                          interface, hardware.value("controller").toString()))));
+        d["hardware"] = hardware;
         d["interface"] = interface;
         d["transfer"] = transfer.isEmpty() ? QStringLiteral("----") : transfer;
         d["standard"] = standard;

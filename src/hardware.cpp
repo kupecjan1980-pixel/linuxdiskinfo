@@ -6,14 +6,15 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
 
 namespace Hardware {
 
 QVariantMap Info::toMap() const {
-    return {{"product", product}, {"controller", controller}, {"dram", dram},
-            {"nand", nand}, {"cache", cache}, {"notes", notes}};
+    return {{"product", product}, {"controller", controller}, {"dram", dram}, {"nand", nand},
+            {"cache", cache}, {"notes", notes}, {"known", known}, {"reported", reported}};
 }
 
 static QString readFile(const QString &path) {
@@ -98,7 +99,7 @@ Info fromPci(const QString &vendorName, const QString &pciName) {
     return info;
 }
 
-Info fromDatabase(const QString &model, const QString &firmware, const QByteArray &catalog) {
+Info fromDatabase(const QString &model, const QString &firmware, const QByteArray &catalog, quint64 bytes) {
     QByteArray json = catalog;
     if (json.isEmpty()) {
         // The built-in database, or the one the updater fetched from GitHub
@@ -130,34 +131,113 @@ Info fromDatabase(const QString &model, const QString &firmware, const QByteArra
         info.nand = e.value("nand").toString();
         info.cache = e.value("cache").toString();
         info.notes = e.value("notes").toString();
+        info.known = true;
+        // DRAM is usually fitted by capacity (1 GB per TB): take the size
+        // listed for the nominal capacity nearest to this drive's.
+        const auto sizes = e.value("dramSizes").toObject();
+        double best = 0.1;
+        for (auto it = sizes.begin(); it != sizes.end() && bytes > 0; ++it) {
+            const double nominal = it.key().toDouble() * 1e9, off = qAbs(double(bytes) - nominal) / nominal;
+            if (off < best) {
+                best = off;
+                info.dramSize = it.value().toString();
+            }
+        }
+        info.dramSpeed = e.value("dramSpeed").toString();
+        for (const auto &r : e.value("reported").toArray())
+            info.reported << r.toString();
         break;
     }
     return info;
 }
 
-Info describe(const QString &model, const QString &firmware, const QString &sysBlock, bool nvme) {
-    Info info = fromDatabase(model, firmware);
-    if (!nvme)
-        return info;
+// "nvme nvme0: allocated 64 MiB host memory buffer" from this boot's kernel
+// log, which the desktop user may read on Arch and Fedora; nothing when not.
+QHash<QString, int> hostMemoryBuffers() {
+    static QHash<QString, int> cache;
+    static bool read = false;
+    if (read)
+        return cache;
+    read = true;
+    QProcess journal;
+    journal.start("journalctl", {"-k", "-b", "-o", "cat", "--no-pager", "-g", "host memory buffer"});
+    if (!journal.waitForFinished(3000))
+        return cache;
+    static const QRegularExpression line("nvme (nvme\\d+): allocated (\\d+) MiB host memory buffer");
+    for (const auto &l : QString::fromUtf8(journal.readAllStandardOutput()).split('\n')) {
+        const auto m = line.match(l);
+        if (m.hasMatch())
+            cache.insert(m.captured(1), m.captured(2).toInt());
+    }
+    return cache;
+}
 
-    // /sys/block/nvme0n1/device is the controller (nvme0); its device link is
-    // the PCI function with the IDs.
-    const QString controller = QFileInfo(sysBlock + "/device").canonicalFilePath();
-    const QString pci = controller + "/device/";
-    const auto names = pciNames(readFile(pci + "vendor"), readFile(pci + "device"));
-    const Info byPci = fromPci(names.first, names.second);
-    // The PCI name is read from the drive itself, so it beats the model
-    // database for the controller; the database knows the marketing name.
-    if (!byPci.controller.isEmpty())
-        info.controller = byPci.controller;
-    if (info.product.isEmpty())
-        info.product = byPci.product;
-    // The kernel only offers the hmb switch to drives that asked for host
-    // memory, and only drives without their own DRAM ask.
-    if (QFileInfo::exists(controller + "/hmb"))
-        info.dram = QStringLiteral("None (HMB)");
-    else if (info.dram.isEmpty())
-        info.dram = byPci.dram;
+QString dramText(const Info &info) {
+    if (info.dram.isEmpty())
+        return {};
+    if (info.dram.startsWith("None"))
+        return info.dram;
+    QStringList parts{info.dram};
+    parts << (info.dramSize.isEmpty() ? QStringLiteral("size not published") : info.dramSize);
+    if (!info.dramSpeed.isEmpty())
+        parts << info.dramSpeed;
+    return parts.join(" · ");
+}
+
+QString nandText(const Info &info, bool ssd) {
+    if (info.nand.isEmpty())
+        return ssd ? QStringLiteral("Not published") : QString();
+    // "3D TLC" alone: the maker and the layer count are not public.
+    if (!info.nand.contains("layer") && !info.nand.contains("varies", Qt::CaseInsensitive))
+        return info.nand + " · maker and layers not published";
+    return info.nand;
+}
+
+Info describe(const QString &model, const QString &firmware, const QString &sysBlock, bool nvme, bool ssd,
+              quint64 bytes) {
+    Info info = fromDatabase(model, firmware, {}, bytes);
+    if (nvme) {
+        // /sys/block/nvme0n1/device is the controller (nvme0); its device
+        // link is the PCI function with the IDs.
+        const QString controller = QFileInfo(sysBlock + "/device").canonicalFilePath();
+        const QString pci = controller + "/device/";
+        const auto names = pciNames(readFile(pci + "vendor"), readFile(pci + "device"));
+        const Info byPci = fromPci(names.first, names.second);
+        // The PCI name is read from the drive itself, so it beats the model
+        // database for the controller; the database knows the marketing name.
+        if (!byPci.controller.isEmpty()) {
+            info.controller = byPci.controller;
+            info.reported.removeAll("controller");
+        }
+        if (info.product.isEmpty())
+            info.product = byPci.product;
+        // The kernel only offers the hmb switch to drives that asked for
+        // host memory, and only drives without their own DRAM ask.
+        if (QFileInfo::exists(controller + "/hmb")) {
+            const int mib = hostMemoryBuffers().value(QFileInfo(controller).fileName());
+            info.dram = mib > 0 ? QString("None · borrows %1 MB of system RAM (HMB)").arg(mib)
+                                : QStringLiteral("None · borrows system RAM (HMB)");
+            info.dramSize.clear();
+        } else if (info.dram.isEmpty()) {
+            info.dram = byPci.dram;
+        }
+    }
+    info.dram = dramText(info);
+    info.nand = nandText(info, ssd);
+    // Values from SSD databases rather than the maker say so where they stand.
+    if (info.reported.contains("controller") && !info.controller.isEmpty()) info.controller += " (reported)";
+    if (info.reported.contains("nand") && !info.nand.isEmpty()) info.nand += " (reported)";
+    if (info.reported.contains("dram") && !info.dram.isEmpty()) info.dram += " (reported)";
+    if (!info.reported.isEmpty()) {
+        QStringList names;
+        for (const auto &r : std::as_const(info.reported))
+            names << (r == "nand" ? QStringLiteral("NAND") : r == "dram" ? QStringLiteral("DRAM") : QStringLiteral("Controller"));
+        if (names.size() > 1)
+            names = QStringList{names.first(), names.mid(1).join(" and ").toLower()};
+        const QString note = names.join(" and ") + (names.size() > 1 ? " are" : " is")
+                           + " as reported for this model by SSD databases, not confirmed by the maker or a teardown.";
+        info.notes = info.notes.isEmpty() ? note : info.notes + "\n\n" + note;
+    }
     return info;
 }
 

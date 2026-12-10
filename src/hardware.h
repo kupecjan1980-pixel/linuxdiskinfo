@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 
 // What a drive is built from: product line, controller, DRAM, NAND, cache.
@@ -16,6 +17,9 @@ namespace Hardware {
 
 struct Info {
     QString product, controller, dram, nand, cache, notes;
+    QString dramSize, dramSpeed;
+    QStringList reported; // fields that come from databases, not the maker
+    bool known = false;   // the model is in the database
     QVariantMap toMap() const;
 };
 
@@ -28,9 +32,14 @@ QPair<QString, QString> pciNames(const QString &vendorId, const QString &deviceI
                                  const QString &idsFile = {});
 
 // The model database; catalog is the JSON text (tests pass their own).
-Info fromDatabase(const QString &model, const QString &firmware, const QByteArray &catalog = {});
+Info fromDatabase(const QString &model, const QString &firmware, const QByteArray &catalog = {}, quint64 bytes = 0);
+
+// How the DRAM and NAND rows read, with what is not published said so.
+QString dramText(const Info &info);
+QString nandText(const Info &info, bool ssd);
 
 // Everything known about one drive. sysBlock is /sys/block/<name>.
-Info describe(const QString &model, const QString &firmware, const QString &sysBlock, bool nvme);
+Info describe(const QString &model, const QString &firmware, const QString &sysBlock, bool nvme, bool ssd,
+              quint64 bytes);
 
 } // namespace Hardware
