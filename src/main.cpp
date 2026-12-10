@@ -20,7 +20,7 @@
 #include "translator.h"
 #include "updater.h"
 
-static const char *Version = "0.2.2";
+static const char *Version = "0.2.3";
 
 static int usage(QTextStream &out) {
     out << "LinuxDiskInfo Anime Edition " << Version << "\n\n"

@@ -17,6 +17,7 @@ namespace Hardware {
 
 struct Info {
     QString product, controller, dram, nand, cache, notes;
+    QString chip; // cores, clock, foundry and flash channels of the controller
     QString dramSize, dramSpeed;
     QStringList reported; // fields that come from databases, not the maker
     bool known = false;   // the model is in the database
@@ -37,6 +38,10 @@ Info fromDatabase(const QString &model, const QString &firmware, const QByteArra
 // How the DRAM and NAND rows read, with what is not published said so.
 QString dramText(const Info &info);
 QString nandText(const Info &info, bool ssd);
+
+// "2× Cortex-R5 525 MHz · TSMC 28 nm · 4 channels 1,066 MT/s"
+// for a controller the database's chip list knows; empty otherwise.
+QString chipText(const QString &controller, const QByteArray &catalog = {});
 
 // Everything known about one drive. sysBlock is /sys/block/<name>.
 Info describe(const QString &model, const QString &firmware, const QString &sysBlock, bool nvme, bool ssd,

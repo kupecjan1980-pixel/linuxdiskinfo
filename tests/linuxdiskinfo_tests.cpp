@@ -17,6 +17,14 @@ class LinuxDiskInfoTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void controllerChip() {
+        QCOMPARE(Hardware::chipText("InnoGrit IG5216 (Shasta+)"),
+                 QString("2× Cortex-R5 525 MHz · TSMC 28 nm · 4 channels %1 MT/s").arg(QLocale().toString(1066)));
+        QVERIFY(Hardware::chipText("Silicon Motion SM2267XT").contains("28 nm"));
+        QVERIFY(Hardware::chipText("Phison E18").contains("not listed"));
+        QVERIFY(Hardware::chipText("Samsung Elpis").isEmpty());
+        QVERIFY(Hardware::chipText("").isEmpty());
+    }
     void healthyAtaDiskIsGood()
     {
         const QList<AtaAttribute> a{{5, "reallocated-sector-count", 0, 100, 100, 5, 0, 3},

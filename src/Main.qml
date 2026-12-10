@@ -251,6 +251,11 @@ ApplicationWindow {
                         }
                         FieldLabel { text: qsTr("Controller"); visible: win.isSsd }
                         ValueBox { text: win.hw.controller || qsTr("Not published"); Layout.columnSpan: 3; visible: win.isSsd }
+                        FieldLabel { text: qsTr("Chip"); visible: win.isSsd && !!win.hw.chip }
+                        ValueBox {
+                            text: win.hw.chip || ""; Layout.columnSpan: 3; visible: win.isSsd && !!win.hw.chip
+                            tip: qsTr("The controller's processor cores and clock, who made the chip and at what process, and how many NAND channels it drives in parallel. From the TechPowerUp SSD database.")
+                        }
                         FieldLabel { text: qsTr("DRAM"); visible: win.isSsd }
                         ValueBox { text: win.hw.dram || qsTr("Not published"); Layout.columnSpan: 3; visible: win.isSsd }
                         FieldLabel { text: qsTr("NAND"); visible: win.isSsd }

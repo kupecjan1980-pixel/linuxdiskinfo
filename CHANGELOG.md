@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3 — 2026-12-10
+
+- **New Chip row** for SSDs, from the TechPowerUp SSD database:
+  - the controller's cores and clock, the foundry and process, and how many NAND channels it drives and at what speed;
+  - for example, 2× Cortex-R5 525 MHz · TSMC 28 nm · 4 channels 1,066 MT/s.
+- **Controllers covered:** InnoGrit IG5216; Silicon Motion SM2258, SM2267XT, SM2269XT; Phison E13T, E18, E21T, E25, E26; Maxio MAP1602.
+- **Updates:** the drive database (version 20261212) reaches installed copies without a new release.
+
 ## 0.2.2 — 2026-12-10
 
 - **PCIe lanes:**
