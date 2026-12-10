@@ -1,0 +1,12 @@
+#!/bin/sh
+# Builds and installs for this user only (~/.local), without a package or
+# sudo: the binary, the launcher entry and the icon.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+"$ROOT/bin/build" >/dev/null
+install -Dm755 "$ROOT/build/linuxdiskinfo" "$HOME/.local/bin/linuxdiskinfo"
+install -Dm644 "$ROOT/pkgbuild/linuxdiskinfo.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/linuxdiskinfo.svg"
+sed "s|^Exec=linuxdiskinfo|Exec=$HOME/.local/bin/linuxdiskinfo|" "$ROOT/pkgbuild/linuxdiskinfo.desktop" \
+    > "$HOME/.local/share/applications/linuxdiskinfo.desktop"
+echo "Installed $HOME/.local/bin/linuxdiskinfo"

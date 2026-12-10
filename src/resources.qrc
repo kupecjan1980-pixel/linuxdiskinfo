@@ -1,0 +1,15 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="BackdropLayer.qml">BackdropLayer.qml</file>
+        <file alias="StatusBox.qml">StatusBox.qml</file>
+        <file alias="DiskTab.qml">DiskTab.qml</file>
+        <file alias="FieldLabel.qml">FieldLabel.qml</file>
+        <file alias="ValueBox.qml">ValueBox.qml</file>
+        <file alias="AttributeList.qml">AttributeList.qml</file>
+        <file alias="ThemePicker.qml">ThemePicker.qml</file>
+        <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/cs.json">i18n/cs.json</file>
+    </qresource>
+</RCC>
