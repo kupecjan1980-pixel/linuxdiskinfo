@@ -6,7 +6,7 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: win
     width: 1100
-    height: 700
+    height: 780
     minimumWidth: 820
     minimumHeight: 540
     visible: true
@@ -227,6 +227,20 @@ ApplicationWindow {
 
                         // What the drive is built from; rows without anything
                         // known are left out.
+                        FieldLabel { text: qsTr("Link"); visible: !!(win.disk && win.disk.link) }
+                        ValueBox {
+                            text: win.disk && win.disk.link ? win.disk.link : ""
+                            Layout.columnSpan: 3
+                            visible: !!(win.disk && win.disk.link)
+                            tip: qsTr("Lanes and speed the link runs at now, read from the kernel, and the bandwidth they give.")
+                        }
+                        FieldLabel { text: qsTr("Supported"); visible: !!(win.disk && win.disk.linkSupported) }
+                        ValueBox {
+                            text: win.disk && win.disk.linkSupported ? win.disk.linkSupported : ""
+                            Layout.columnSpan: 3
+                            visible: !!(win.disk && win.disk.linkSupported)
+                            tip: qsTr("The most the drive's controller and the M.2 port can do. The port's maximum is what the processor or chipset side offers; the slot itself may be wired for fewer lanes.")
+                        }
                         FieldLabel { text: qsTr("Product") }
                         ValueBox {
                             Layout.columnSpan: 3
@@ -321,7 +335,8 @@ ApplicationWindow {
         // After an update restart: what changed, one click away.
         Rectangle {
             id: justUpdatedBanner
-            visible: justUpdated.visible && !aboutDialog.visible
+            property bool shown: false
+            visible: shown && !aboutDialog.visible
             anchors.horizontalCenter: panel.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 18
@@ -334,9 +349,9 @@ ApplicationWindow {
                 id: justRow
                 anchors.centerIn: parent
                 spacing: 10
-                Label { id: justUpdated; visible: false; color: theme.accentForeground }
-                Button { text: qsTr("What's new"); onClicked: { aboutDialog.showUpdateNotes = false; aboutDialog.open(); justUpdated.visible = false } }
-                ToolButton { text: "✕"; onClicked: justUpdated.visible = false }
+                Label { id: justUpdated; color: theme.accentForeground }
+                Button { text: qsTr("What's new"); onClicked: { aboutDialog.showUpdateNotes = false; aboutDialog.open(); justUpdatedBanner.shown = false } }
+                ToolButton { text: "✕"; onClicked: justUpdatedBanner.shown = false }
             }
         }
 
@@ -400,7 +415,7 @@ ApplicationWindow {
         const from = updater.takeUpdatedFrom()
         if (from !== "") {
             justUpdated.text = qsTr("Updated from %1 to %2.").arg(from).arg(updater.current)
-            justUpdated.visible = true
+            justUpdatedBanner.shown = true
         }
         if (startWithThemes) picker.open()
         if (startWithAbout) aboutDialog.open()

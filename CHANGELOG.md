@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2 — 2026-12-10
+
+- **PCIe lanes:**
+  - Link shows how many lanes the drive runs on and at which PCIe generation, the usable bandwidth, and whether that is full speed or limited by the port.
+  - Supported shows the most the drive's controller and the port can do (for example drive: 4 lanes of PCIe 3.0 · port: 8 lanes of PCIe 3.0).
+- **SATA drives:** the Link row shows the negotiated speed (6.0 Gb/s, SATA III, ≈ 600 MB/s). Transfer Mode no longer claims a supported speed the kernel doesn't report.
+- **"Updated from … to …" banner:** it now actually appears after an automatic update restart.
+- **Taller window:** the default window is taller, so the S.M.A.R.T. table keeps its room.
+
 ## 0.2.1 — 2026-12-10
 
 - **Restarts itself after an update**, like the other apps. It comes back on the same drive and shows "Updated from … to …" with the new notes one click away. It waits while a theme download is running.

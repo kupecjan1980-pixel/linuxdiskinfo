@@ -143,6 +143,46 @@ static QString pcieText(const QString &speed, const QString &width) {
     return speed.isEmpty() ? QString() : QString("%1 x%2").arg(speed, width);
 }
 
+// One PCIe lane's usable bandwidth in MB/s, by transfer rate: 8b/10b coding
+// up to 5 GT/s, 128b/130b from 8 GT/s, and FLIT mode at 64 GT/s.
+static double laneMBps(double gt) {
+    if (gt <= 5.0) return gt * 100;
+    if (gt >= 64) return 7563;
+    return gt * 1000 / 8 * 128 / 130;
+}
+
+// What the drive's link runs at, with the usable bandwidth and whether
+// anything holds it back; and what the drive and the port it is plugged
+// into can do.
+static QPair<QString, QString> pcieLink(const QString &device) {
+    const QString port = QFileInfo(device).absolutePath() + "/";
+    auto gt = [](const QString &s) { return s.section(' ', 0, 0).toDouble(); };
+    const QString nowSpeed = readFile(device + "/current_link_speed"), nowWidth = readFile(device + "/current_link_width");
+    const QString maxSpeed = readFile(device + "/max_link_speed"), maxWidth = readFile(device + "/max_link_width");
+    const QString portSpeed = readFile(port + "max_link_speed"), portWidth = readFile(port + "max_link_width");
+    if (nowSpeed.isEmpty())
+        return {};
+    // "PCIe 3.0 x4" -> "4 lanes of PCIe 3.0".
+    auto lanes = [](const QString &speed, const QString &width) {
+        return QString("%1 lanes of %2").arg(width, pcieText(speed, width).section(' ', 0, 1));
+    };
+    const double mbps = laneMBps(gt(nowSpeed)) * nowWidth.toInt();
+    QString now = QString("%1 (≈ %2 GB/s)").arg(lanes(nowSpeed, nowWidth), QLocale().toString(mbps / 1000, 'f', 1));
+    // The link trains to the best both ends support.
+    const double bestGt = portSpeed.isEmpty() ? gt(maxSpeed) : qMin(gt(maxSpeed), gt(portSpeed));
+    const int bestWidth = portWidth.isEmpty() ? maxWidth.toInt() : qMin(maxWidth.toInt(), portWidth.toInt());
+    if (gt(nowSpeed) >= bestGt && nowWidth.toInt() >= bestWidth)
+        now += gt(portSpeed) < gt(maxSpeed) || portWidth.toInt() < maxWidth.toInt() ? " · limited by the port" : " · full speed";
+    else
+        now += " · slower than both ends support";
+    QStringList supported;
+    if (!maxSpeed.isEmpty())
+        supported << "drive: " + lanes(maxSpeed, maxWidth);
+    if (!portSpeed.isEmpty())
+        supported << "port: " + lanes(portSpeed, portWidth);
+    return {now, supported.join(" · ")};
+}
+
 static QString sataText(const QString &spd) {
     if (spd.startsWith("6.0")) return "SATA/600";
     if (spd.startsWith("3.0")) return "SATA/300";
@@ -348,6 +388,9 @@ void DiskMonitor::read() {
             const QString now = pcieText(readFile(pci + "current_link_speed"), readFile(pci + "current_link_width"));
             const QString max = pcieText(readFile(pci + "max_link_speed"), readFile(pci + "max_link_width"));
             transfer = now.isEmpty() ? QString() : now + " | " + max;
+            const auto link = pcieLink(QFileInfo(sysBlock + "/device/device").canonicalFilePath());
+            d["link"] = link.first;
+            d["linkSupported"] = link.second;
             features << "S.M.A.R.T.";
             if (hasTrim) features << "TRIM";
             if (readFile(sysBlock + "/queue/write_cache") == "write back") features << "VolatileWriteCache";
@@ -394,8 +437,15 @@ void DiskMonitor::read() {
             const auto m = QRegularExpression("/ata(\\d+)/").match(QFileInfo(sysBlock).canonicalFilePath());
             if (m.hasMatch()) {
                 const QString link = "/sys/class/ata_link/link" + m.captured(1) + "/";
-                const QString now = sataText(readFile(link + "sata_spd"));
-                transfer = now.isEmpty() ? QString() : now + " | SATA/600";
+                // The kernel tells the negotiated speed but not what the
+                // drive could do, so only the current mode is shown.
+                QString spd = readFile(link + "sata_spd");
+                transfer = sataText(spd);
+                spd.replace("Gbps", "Gb/s");
+                if (!transfer.isEmpty())
+                    d["link"] = QString("%1 now (%2, ≈ %3 MB/s)").arg(spd,
+                        spd.startsWith("6") ? "SATA III" : spd.startsWith("3") ? "SATA II" : "SATA I",
+                        spd.startsWith("6") ? "600" : spd.startsWith("3") ? "300" : "150");
             }
             if (ata.value("SmartSupported").toBool()) features << "S.M.A.R.T.";
             if (ata.value("ApmSupported").toBool()) features << "APM";

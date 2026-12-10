@@ -95,5 +95,9 @@
   "This model is not in the drive database yet, so only what the drive reports itself is shown. Click to open a suggestion on GitHub with its model, firmware and capacity (no serial number).": "Tento model zatím není v databázi disků, proto se ukazuje jen to, co disk hlásí sám. Kliknutím otevřete návrh na GitHubu s modelem, firmwarem a kapacitou (bez sériového čísla).",
   "Not published": "Nezveřejněno",
   "Updated to %1, restarting…": "Aktualizováno na %1, restartuji…",
-  "Updated from %1 to %2.": "Aktualizováno z %1 na %2."
+  "Updated from %1 to %2.": "Aktualizováno z %1 na %2.",
+  "Link": "Linka",
+  "Supported": "Podporováno",
+  "Lanes and speed the link runs at now, read from the kernel, and the bandwidth they give.": "Linky a rychlost, na kterých spojení právě běží (podle jádra), a propustnost, kterou dávají.",
+  "The most the drive's controller and the M.2 port can do. The port's maximum is what the processor or chipset side offers; the slot itself may be wired for fewer lanes.": "Nejvíc, co zvládne řadič disku a port M.2. Maximum portu je to, co nabízí procesor nebo čipset; samotný slot může mít zapojeno méně linek."
 }
