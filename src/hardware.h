@@ -1,0 +1,36 @@
+#pragma once
+
+#include <QString>
+#include <QVariantMap>
+
+// What a drive is built from: product line, controller, DRAM, NAND, cache.
+// Drives do not report most of this, so it comes from three places, best
+// first:
+//  1. NVMe: the controller's PCI ID, named by the system's pci.ids database
+//     (it often says which controller and whether the drive is DRAM-less).
+//  2. NVMe: whether the drive asked the kernel for a host memory buffer,
+//     which only DRAM-less drives do (/sys/class/nvme/nvmeX/hmb exists).
+//  3. A small built-in database of models (drives.json), for SATA SSDs, hard
+//     disks and NAND types that no interface reveals.
+namespace Hardware {
+
+struct Info {
+    QString product, controller, dram, nand, cache, notes;
+    QVariantMap toMap() const;
+};
+
+// pciName: the device line from pci.ids, e.g.
+// "NV2 NVMe SSD [SM2267XT] (DRAM-less)". vendorName: its vendor line.
+Info fromPci(const QString &vendorName, const QString &pciName);
+
+// Looks up "1dbe" / "5216" in pci.ids; empty strings when unknown.
+QPair<QString, QString> pciNames(const QString &vendorId, const QString &deviceId,
+                                 const QString &idsFile = {});
+
+// The model database; catalog is the JSON text (tests pass their own).
+Info fromDatabase(const QString &model, const QString &firmware, const QByteArray &catalog = {});
+
+// Everything known about one drive. sysBlock is /sys/block/<name>.
+Info describe(const QString &model, const QString &firmware, const QString &sysBlock, bool nvme);
+
+} // namespace Hardware

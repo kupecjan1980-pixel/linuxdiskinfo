@@ -4,10 +4,12 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "hardware.h"
 #include "health.h"
 #include "skins.h"
 #include "theme.h"
 #include "translator.h"
+#include "updater.h"
 
 using Health::AtaAttribute;
 
@@ -176,6 +178,73 @@ private slots:
         QJsonParseError error;
         QJsonDocument::fromJson(file.readAll(), &error);
         QCOMPARE(error.error, QJsonParseError::NoError);
+    }
+
+
+    void pciNamesNameTheController()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/pci.ids", "# comment\n1dbe  INNOGRIT Corporation\n"
+                                       "\t5216  NVMe SSD Controller IG5216 [Shasta+] (DRAM-less)\n"
+                                       "2646  Kingston Technology Company, Inc.\n"
+                                       "\t5017  NV2 NVMe SSD [SM2267XT] (DRAM-less)\n\t\t2646 0001  sub\n");
+        const auto innogrit = Hardware::pciNames("0x1dbe", "0x5216", dir.path() + "/pci.ids");
+        QCOMPARE(innogrit.first, QString("INNOGRIT Corporation"));
+        const auto a = Hardware::fromPci(innogrit.first, innogrit.second);
+        QCOMPARE(a.controller, QString("InnoGrit IG5216 (Shasta+)"));
+        QCOMPARE(a.dram, QString("None (DRAM-less)"));
+
+        const auto kingston = Hardware::pciNames("0x2646", "0x5017", dir.path() + "/pci.ids");
+        const auto b = Hardware::fromPci(kingston.first, kingston.second);
+        QCOMPARE(b.controller, QString("Silicon Motion SM2267XT"));
+        QCOMPARE(b.product, QString("Kingston NV2"));
+        QVERIFY(Hardware::pciNames("0x2646", "0xffff", dir.path() + "/pci.ids").second.isEmpty());
+    }
+
+    void databaseMatchesModels()
+    {
+        const auto hgst = Hardware::fromDatabase("HGST HTS725050A7E630", "GH2ZB550");
+        QCOMPARE(hgst.cache, QString("32 MB"));
+        QVERIFY(hgst.product.contains("Z7K500"));
+        const auto transcend = Hardware::fromDatabase("TS256GMTS430S", "");
+        QCOMPARE(transcend.nand, QString("3D TLC"));
+        QVERIFY(Hardware::fromDatabase("No Such Drive 9000", "").product.isEmpty());
+        // Firmware can narrow an entry down.
+        const QByteArray catalog = R"({"drives":[{"model":"^X1","firmware":"^A","nand":"TLC"},{"model":"^X1","nand":"QLC"}]})";
+        QCOMPARE(Hardware::fromDatabase("X1", "A12", catalog).nand, QString("TLC"));
+        QCOMPARE(Hardware::fromDatabase("X1", "B12", catalog).nand, QString("QLC"));
+    }
+
+    void builtinDatabaseIsValid()
+    {
+        QFile f(":/drives.json");
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray json = f.readAll();
+        QVERIFY(Updater::jsonVersion(json) >= 20261210);
+        const auto drives = QJsonDocument::fromJson(json).object().value("drives").toArray();
+        QVERIFY(drives.size() > 20);
+        for (const auto &d : drives)
+            QVERIFY2(QRegularExpression(d.toObject().value("model").toString()).isValid(),
+                     qPrintable(d.toObject().value("model").toString()));
+    }
+
+    void releaseNotesComeFromTheChangelog()
+    {
+        const QString log = "# Changelog\n\n## 0.2.0 — 2026-12-10\n\n- New\n- Also\n\n## 0.1.0 — 2026-12-09\n\n- First\n";
+        QCOMPARE(Updater::notesFor(log, "0.2.0"), QString("- New\n- Also"));
+        QCOMPARE(Updater::notesFor(log, "0.1.0"), QString("- First"));
+        QVERIFY(Updater::notesFor(log, "9.9.9").isEmpty());
+        Updater updater("0.2.0");
+        QVERIFY(updater.currentNotes().contains("database"));
+    }
+
+    void updateTakesTheBuildForThisQt()
+    {
+        const QStringList names{"linuxdiskinfo-x86_64-qt6.11", "linuxdiskinfo-x86_64-qt6.12", "linuxdiskinfo-0.2.0.tar.gz"};
+        QCOMPARE(Updater::pickAsset(names, "6.12.0"), QString("linuxdiskinfo-x86_64-qt6.12"));
+        QCOMPARE(Updater::pickAsset(names, "6.11.2"), QString("linuxdiskinfo-x86_64-qt6.11"));
+        QCOMPARE(Updater::pickAsset(names, "6.13.1"), QString("linuxdiskinfo-x86_64-qt6.12"));
+        QVERIFY(Updater::pickAsset(names, "6.10.0").isEmpty());
     }
 
 private:

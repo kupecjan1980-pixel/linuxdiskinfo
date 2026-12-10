@@ -9,6 +9,10 @@
         <file alias="AttributeList.qml">AttributeList.qml</file>
         <file alias="ThemePicker.qml">ThemePicker.qml</file>
         <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
+        <file alias="drives.json">drives.json</file>
+        <file alias="icon.svg">../pkgbuild/linuxdiskinfo.svg</file>
+        <file alias="CHANGELOG.md">../CHANGELOG.md</file>
+        <file alias="AboutDialog.qml">AboutDialog.qml</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/cs.json">i18n/cs.json</file>
     </qresource>

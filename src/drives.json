@@ -1,0 +1,305 @@
+{
+  "version": 20261210,
+  "about": "What drives are built from, for the facts no interface reports. 'model' is a case-insensitive regular expression over the model string udisks reports. NVMe controllers and DRAM-less drives are detected from the drive itself and override this file.",
+  "drives": [
+    {
+      "model": "^MKNSSDTS\\d+[GT]B",
+      "product": "Mushkin Tempest · M.2 2280, PCIe 3.0 x4",
+      "controller": "InnoGrit IG5216 (Shasta+)",
+      "dram": "None (HMB)",
+      "nand": "3D TLC"
+    },
+    {
+      "model": "^TS\\d+GMTS430S",
+      "product": "Transcend MTS430S · M.2 2242, SATA",
+      "controller": "Not published by Transcend",
+      "dram": "DDR3 (per Transcend)",
+      "nand": "3D TLC"
+    },
+    {
+      "model": "^KINGSTON SNV2S",
+      "product": "Kingston NV2 · M.2 2280, PCIe 4.0 x4",
+      "dram": "None (DRAM-less)",
+      "nand": "3D TLC or QLC, varies by batch",
+      "notes": "Kingston builds the NV2 from different controllers and NAND without changing the model number. The controller shown is read from this drive; the NAND cannot be read without the maker's tools."
+    },
+    {
+      "model": "^KINGSTON SA400",
+      "product": "Kingston A400 · 2.5\" / M.2, SATA",
+      "controller": "Varies (Phison S11 and others)",
+      "dram": "None (DRAM-less)",
+      "nand": "TLC, varies by batch"
+    },
+    {
+      "model": "^KINGSTON SKC3000",
+      "product": "Kingston KC3000 · M.2 2280, PCIe 4.0 x4",
+      "controller": "Phison E18",
+      "dram": "DDR4",
+      "nand": "Micron 176-layer TLC"
+    },
+    {
+      "model": "\\bHT[SE]7250\\d\\dA7E6\\d\\d",
+      "product": "HGST Travelstar Z7K500 · 2.5\", 7 mm",
+      "cache": "32 MB",
+      "notes": "7200 RPM, conventional (CMR) recording."
+    },
+    {
+      "model": "\\bST500LT012",
+      "product": "Seagate Laptop Thin (Momentus Thin) · 2.5\", 7 mm",
+      "cache": "16 MB",
+      "notes": "5400 RPM, conventional (CMR) recording."
+    },
+    {
+      "model": "Samsung SSD 970 EVO Plus",
+      "product": "Samsung 970 EVO Plus · M.2 2280, PCIe 3.0 x4",
+      "controller": "Samsung Phoenix",
+      "dram": "LPDDR4",
+      "nand": "Samsung V-NAND TLC (92-layer, later 128-layer)"
+    },
+    {
+      "model": "Samsung SSD 980 PRO",
+      "product": "Samsung 980 PRO · M.2 2280, PCIe 4.0 x4",
+      "controller": "Samsung Elpis",
+      "dram": "LPDDR4",
+      "nand": "Samsung 128-layer V-NAND TLC"
+    },
+    {
+      "model": "Samsung SSD 980 \\d",
+      "product": "Samsung 980 · M.2 2280, PCIe 3.0 x4",
+      "controller": "Samsung Pablo",
+      "dram": "None (HMB)",
+      "nand": "Samsung 128-layer V-NAND TLC"
+    },
+    {
+      "model": "Samsung SSD 990 PRO",
+      "product": "Samsung 990 PRO · M.2 2280, PCIe 4.0 x4",
+      "controller": "Samsung Pascal",
+      "dram": "LPDDR4",
+      "nand": "Samsung 176-layer V-NAND TLC"
+    },
+    {
+      "model": "Samsung SSD 860 EVO",
+      "product": "Samsung 860 EVO · SATA",
+      "controller": "Samsung MJX",
+      "dram": "LPDDR4",
+      "nand": "Samsung 64-layer V-NAND TLC"
+    },
+    {
+      "model": "Samsung SSD 870 EVO",
+      "product": "Samsung 870 EVO · SATA",
+      "controller": "Samsung MKX",
+      "dram": "LPDDR4",
+      "nand": "Samsung 128-layer V-NAND TLC"
+    },
+    {
+      "model": "WD_BLACK SN850X",
+      "product": "WD Black SN850X · M.2 2280, PCIe 4.0 x4",
+      "controller": "Western Digital in-house",
+      "dram": "DDR4",
+      "nand": "Kioxia/WD BiCS5 112-layer TLC"
+    },
+    {
+      "model": "WD_BLACK SN770 ",
+      "product": "WD Black SN770 · M.2 2280, PCIe 4.0 x4",
+      "controller": "Western Digital in-house",
+      "dram": "None (HMB)",
+      "nand": "Kioxia/WD BiCS5 112-layer TLC"
+    },
+    {
+      "model": "^CT\\d+P3SSD8",
+      "product": "Crucial P3 · M.2 2280, PCIe 3.0 x4",
+      "controller": "Phison E21T",
+      "dram": "None (HMB)",
+      "nand": "Micron 176-layer QLC"
+    },
+    {
+      "model": "^CT\\d+P3PSSD8",
+      "product": "Crucial P3 Plus · M.2 2280, PCIe 4.0 x4",
+      "controller": "Phison E21T",
+      "dram": "None (HMB)",
+      "nand": "Micron 176-layer QLC"
+    },
+    {
+      "model": "^CT\\d+P5PSSD8",
+      "product": "Crucial P5 Plus · M.2 2280, PCIe 4.0 x4",
+      "controller": "Micron in-house",
+      "dram": "DDR4",
+      "nand": "Micron 176-layer TLC"
+    },
+    {
+      "model": "^CT\\d+MX500SSD",
+      "product": "Crucial MX500 · 2.5\" / M.2, SATA",
+      "controller": "Silicon Motion SM2258",
+      "dram": "Yes",
+      "nand": "Micron 3D TLC (64-layer, later 96/176-layer)"
+    },
+    {
+      "model": "Samsung SSD 970 EVO \\d",
+      "product": "Samsung 970 EVO · M.2 2280, PCIe 3.0 x4",
+      "controller": "Samsung Phoenix",
+      "dram": "LPDDR4",
+      "nand": "Samsung 64-layer V-NAND TLC"
+    },
+    {
+      "model": "Samsung SSD 970 PRO",
+      "product": "Samsung 970 PRO · M.2 2280, PCIe 3.0 x4",
+      "controller": "Samsung Phoenix",
+      "dram": "LPDDR4",
+      "nand": "Samsung 64-layer V-NAND MLC"
+    },
+    {
+      "model": "WD Blue SN570",
+      "product": "WD Blue SN570 · M.2 2280, PCIe 3.0 x4",
+      "controller": "Western Digital in-house",
+      "dram": "None (HMB)",
+      "nand": "Kioxia/WD BiCS5 112-layer TLC"
+    },
+    {
+      "model": "WD Blue SN580",
+      "product": "WD Blue SN580 · M.2 2280, PCIe 4.0 x4",
+      "controller": "Western Digital in-house",
+      "dram": "None (HMB)",
+      "nand": "Kioxia/WD BiCS5 112-layer TLC"
+    },
+    {
+      "model": "^CT\\d+P1SSD8",
+      "product": "Crucial P1 · M.2 2280, PCIe 3.0 x4",
+      "controller": "Silicon Motion SM2263",
+      "dram": "DDR3",
+      "nand": "Micron 64-layer QLC"
+    },
+    {
+      "model": "^CT\\d+P2SSD8",
+      "product": "Crucial P2 · M.2 2280, PCIe 3.0 x4",
+      "controller": "Phison E13T",
+      "dram": "None (DRAM-less)",
+      "nand": "Micron TLC, later QLC (varies by batch)"
+    },
+    {
+      "model": "^CT\\d+BX500SSD",
+      "product": "Crucial BX500 · 2.5\", SATA",
+      "controller": "Varies (Silicon Motion SM2258XT and others)",
+      "dram": "None (DRAM-less)",
+      "nand": "Micron 3D TLC or QLC, varies"
+    },
+    {
+      "model": "^CT\\d+T500SSD",
+      "product": "Crucial T500 · M.2 2280, PCIe 4.0 x4",
+      "controller": "Phison E25",
+      "dram": "None (HMB)",
+      "nand": "Micron 232-layer TLC"
+    },
+    {
+      "model": "^CT\\d+T700SSD",
+      "product": "Crucial T700 · M.2 2280, PCIe 5.0 x4",
+      "controller": "Phison E26",
+      "dram": "LPDDR4",
+      "nand": "Micron 232-layer TLC"
+    },
+    {
+      "model": "^KINGSTON SNV3S",
+      "product": "Kingston NV3 · M.2 2280, PCIe 4.0 x4",
+      "dram": "None (DRAM-less)",
+      "nand": "3D TLC or QLC, varies by batch",
+      "notes": "Kingston builds the NV3 from different controllers and NAND without changing the model number. The controller shown is read from this drive."
+    },
+    {
+      "model": "^KINGSTON SNVS",
+      "product": "Kingston NV1 · M.2 2280, PCIe 3.0 x4",
+      "dram": "None (DRAM-less)",
+      "nand": "3D TLC or QLC, varies by batch",
+      "notes": "Kingston builds the NV1 from different controllers and NAND without changing the model number. The controller shown is read from this drive."
+    },
+    {
+      "model": "^KINGSTON SKC2500",
+      "product": "Kingston KC2500 · M.2 2280, PCIe 3.0 x4",
+      "controller": "Silicon Motion SM2262EN",
+      "dram": "DDR4",
+      "nand": "Kioxia BiCS4 96-layer TLC"
+    },
+    {
+      "model": "^SHPP41",
+      "product": "SK hynix Platinum P41 · M.2 2280, PCIe 4.0 x4",
+      "controller": "SK hynix Aries",
+      "dram": "LPDDR4",
+      "nand": "SK hynix 176-layer TLC"
+    },
+    {
+      "model": "^SHGP31",
+      "product": "SK hynix Gold P31 · M.2 2280, PCIe 3.0 x4",
+      "controller": "SK hynix Cepheus",
+      "dram": "LPDDR4",
+      "nand": "SK hynix 128-layer TLC"
+    },
+    {
+      "model": "^INTEL SSDPEKNW",
+      "product": "Intel 660p · M.2 2280, PCIe 3.0 x4",
+      "controller": "Silicon Motion SM2263",
+      "dram": "DDR3 (256 MB)",
+      "nand": "Intel 64-layer QLC"
+    },
+    {
+      "model": "^INTEL SSDPEKNU",
+      "product": "Intel 670p · M.2 2280, PCIe 3.0 x4",
+      "controller": "Silicon Motion SM2265",
+      "dram": "Yes",
+      "nand": "Intel 144-layer QLC"
+    },
+    {
+      "model": "Lexar SSD NM790",
+      "product": "Lexar NM790 · M.2 2280, PCIe 4.0 x4",
+      "controller": "Maxio MAP1602",
+      "dram": "None (HMB)",
+      "nand": "YMTC 232-layer TLC"
+    },
+    {
+      "model": "Seagate FireCuda 530",
+      "product": "Seagate FireCuda 530 · M.2 2280, PCIe 4.0 x4",
+      "controller": "Phison E18",
+      "dram": "DDR4",
+      "nand": "Micron 176-layer TLC"
+    },
+    {
+      "model": "(^|\\s)WDC WD10EZEX",
+      "product": "WD Blue 1 TB · 3.5\"",
+      "cache": "64 MB",
+      "notes": "7200 RPM, conventional (CMR) recording."
+    },
+    {
+      "model": "(^|\\s)WDC WD20EZAZ",
+      "product": "WD Blue 2 TB · 3.5\"",
+      "cache": "256 MB",
+      "notes": "5400-class, shingled (SMR) recording: slow on long writes."
+    },
+    {
+      "model": "\\bST1000DM010",
+      "product": "Seagate BarraCuda 1 TB · 3.5\"",
+      "cache": "64 MB",
+      "notes": "7200 RPM, conventional (CMR) recording."
+    },
+    {
+      "model": "\\bST2000DM008",
+      "product": "Seagate BarraCuda 2 TB · 3.5\"",
+      "cache": "256 MB",
+      "notes": "7200 RPM, shingled (SMR) recording: slow on long writes."
+    },
+    {
+      "model": "\\bST1000LM035",
+      "product": "Seagate BarraCuda 1 TB · 2.5\", 7 mm",
+      "cache": "128 MB",
+      "notes": "5400 RPM, shingled (SMR) recording: slow on long writes."
+    },
+    {
+      "model": "\\bST2000LM015",
+      "product": "Seagate BarraCuda 2 TB · 2.5\", 7 mm",
+      "cache": "128 MB",
+      "notes": "5400 RPM, shingled (SMR) recording: slow on long writes."
+    },
+    {
+      "model": "(^|\\s)TOSHIBA DT01ACA100",
+      "product": "Toshiba DT01ACA 1 TB · 3.5\"",
+      "cache": "32 MB",
+      "notes": "7200 RPM, conventional (CMR) recording."
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 #include "disks.h"
 
+#include "hardware.h"
 #include "health.h"
 
 #include <QDBusArgument>
@@ -224,7 +225,12 @@ static QVariantList demoDisks() {
                            {"life", life}, {"powerOnHours", kind == "nvme" ? "3,402 h" : "17,288 h"},
                            {"powerOnCount", kind == "nvme" ? "812" : "2,104"},
                            {"hostReads", kind == "nvme" ? "2,110 GB" : "----"},
-                           {"hostWrites", kind == "nvme" ? "3,499 GB" : "----"}, {"attributes", rows}};
+                           {"hostWrites", kind == "nvme" ? "3,499 GB" : "----"}, {"attributes", rows},
+                           {"hardware", kind == "nvme"
+                                ? QVariantMap{{"product", "Example SSD · M.2 2280, PCIe 4.0 x4"}, {"controller", "Example E1 controller"},
+                                              {"dram", "None (HMB)"}, {"nand", "232-layer TLC"}}
+                                : QVariantMap{{"product", "Example HDD · 3.5\""}, {"cache", "64 MB"},
+                                              {"notes", "7200 RPM, conventional (CMR) recording."}}}};
     };
     return {disk("Example NVMe SSD 2TB", "2,000.4 GB", "good", 97, 41, "good", "/", "nvme"),
             disk("Example HDD 1TB", "1,000.2 GB", "caution", -1, 38, "good", "/data", "ata"),
@@ -417,6 +423,8 @@ void DiskMonitor::read() {
             interface = bus == "usb" ? "USB" : tr("Unknown");
         }
 
+        d["hardware"] = Hardware::describe(drive.value("Model").toString(), drive.value("Revision").toString(),
+                                           sysBlock, isNvme).toMap();
         d["interface"] = interface;
         d["transfer"] = transfer.isEmpty() ? QStringLiteral("----") : transfer;
         d["standard"] = standard;

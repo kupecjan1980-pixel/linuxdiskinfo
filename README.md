@@ -12,6 +12,11 @@ switchable skins instead of separate editions.
   health log.
 - **Details:** firmware, serial number, PCIe or SATA link speed, mount
   points, power-on hours and counts, and total reads and writes.
+- **What the drive is built from:** product line, controller, DRAM, NAND type
+  and cache (see [Hardware details](#hardware-details)).
+- **Updates itself:** a new release is installed in the background, its
+  release notes are shown, and Restart switches over. The drive database
+  updates on its own too.
 - **No root needed.** It reads the S.M.A.R.T. data udisks already collects
   over D-Bus, so it needs no password, setuid helper or smartctl. Sleeping
   hard disks are not woken.
@@ -39,6 +44,42 @@ is shown under the character, as in CrystalDiskInfo.
 
 Please support the original: <https://crystalmark.info/>.
 
+## Hardware details
+
+Drives report almost nothing about their parts, so the app combines three
+sources:
+
+1. **NVMe controller:** read from the drive's PCI ID and named by the
+   system's `pci.ids` (for example `InnoGrit IG5216`, `Silicon Motion
+   SM2267XT`).
+2. **DRAM-less NVMe drives** are recognised because they ask the kernel for a
+   host memory buffer (`/sys/class/nvme/nvmeX/hmb`).
+3. **Everything else** comes from [`src/drives.json`](src/drives.json): SATA
+   SSD controllers, NAND types, hard-disk cache and recording method.
+
+The app fetches the newest database from this repository, so additions reach
+everyone without a release. Pull requests with more drives are welcome.
+Some drives (Kingston NV1/NV2/NV3, Crucial P2, BX500) change their parts
+between batches under one model number; the app says so.
+
+Production dates cannot be shown: neither ATA nor NVMe drives report one, so
+only the label on the drive has it.
+
+## Updates
+
+The app checks GitHub for a new release once a day. When it was installed
+for your user (`~/.local/bin`), it downloads the build made for your Qt
+version, test-runs it and swaps it in; the notes of every version you skipped
+appear in the window. You can turn automatic installing off in About (ⓘ).
+A pacman-installed copy only tells you about the update.
+
+From a terminal:
+
+```sh
+linuxdiskinfo update --check    # what is new
+linuxdiskinfo update            # install it
+```
+
 ## Install
 
 Arch / Omarchy, as a package:
@@ -53,8 +94,14 @@ Any distro, for your user only (`~/.local`, no sudo):
 bin/install-user
 ```
 
-Fedora Atomic / Bazzite (its system Qt is used; built in a podman container on
-the target):
+Any distro with Qt 6.11 or newer on x86_64: download the
+`linuxdiskinfo-x86_64-qt6.XX` file from the
+[latest release](https://github.com/kupecjan1980-pixel/linuxdiskinfo/releases/latest)
+that is not newer than your Qt, save it as `~/.local/bin/linuxdiskinfo` and
+make it executable. It then updates itself.
+
+Fedora Atomic / Bazzite, built from source (its system Qt is used; built in a
+podman container on the target):
 
 ```sh
 bin/build-fedora user@host        # or user@localhost
@@ -72,6 +119,8 @@ linuxdiskinfo list [--json]        # health of every drive; exit 1 if one is bad
 linuxdiskinfo themes [--json]      # installed themes
 linuxdiskinfo themes download Shizuku|KureiKei|Aoi
 linuxdiskinfo themes import CrystalDiskInfo9_9_5Aoi.zip
+linuxdiskinfo update [--check]     # install the newest release
+linuxdiskinfo --version
 ```
 
 ## Shortcuts
@@ -104,6 +153,7 @@ linuxdiskinfo themes import CrystalDiskInfo9_9_5Aoi.zip
 ```sh
 bin/build && build/linuxdiskinfo
 bin/test
+bin/release [fedora-host]          # tag, build both binaries, publish the GitHub release
 LINUXDISKINFO_DEMO=1 LINUXDISKINFO_SNAPSHOT=shot.png build/linuxdiskinfo   # made-up drives, saved offscreen
 ```
 
