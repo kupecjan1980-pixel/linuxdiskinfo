@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=LinuxDiskInfo Anime Edition
+Name[cs]=LinuxDiskInfo Anime Edition
+Comment=Disk health and S.M.A.R.T. in CrystalDiskInfo's anime themes
+Comment[cs]=Zdraví disků a S.M.A.R.T. v anime motivech CrystalDiskInfo
+Exec=linuxdiskinfo
+Icon=linuxdiskinfo
+Terminal=false
+Categories=System;Monitor;Utility;
+Keywords=disk;smart;ssd;nvme;health;crystaldiskinfo;shizuku;
+StartupWMClass=linuxdiskinfo

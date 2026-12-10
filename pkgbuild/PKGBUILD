@@ -1,0 +1,24 @@
+pkgname=linuxdiskinfo
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Disk health and S.M.A.R.T. in switchable CrystalDiskInfo anime themes'
+arch=('x86_64' 'aarch64')
+url='https://github.com/kupecjan1980-pixel/linuxdiskinfo'
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'udisks2' 'libarchive')
+makedepends=('gcc' 'make')
+source=()
+sha256sums=()
+
+build() {
+  cd "$startdir/.."
+  ./bin/build
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 build/linuxdiskinfo "$pkgdir/usr/bin/linuxdiskinfo"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$startdir/linuxdiskinfo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/linuxdiskinfo.svg"
+  install -Dm644 "$startdir/linuxdiskinfo.desktop" "$pkgdir/usr/share/applications/linuxdiskinfo.desktop"
+}

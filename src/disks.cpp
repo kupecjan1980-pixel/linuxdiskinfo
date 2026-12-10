@@ -1,0 +1,449 @@
+#include "disks.h"
+
+#include "health.h"
+
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QDBusObjectPath>
+#include <QDBusPendingCallWatcher>
+#include <QDBusReply>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QLocale>
+#include <QRegularExpression>
+
+using InterfaceMap = QMap<QString, QVariantMap>;
+using ObjectMap = QMap<QDBusObjectPath, InterfaceMap>;
+Q_DECLARE_METATYPE(InterfaceMap)
+Q_DECLARE_METATYPE(ObjectMap)
+
+static const char *Service = "org.freedesktop.UDisks2";
+static const char *DriveIface = "org.freedesktop.UDisks2.Drive";
+static const char *AtaIface = "org.freedesktop.UDisks2.Drive.Ata";
+static const char *NvmeIface = "org.freedesktop.UDisks2.NVMe.Controller";
+static const char *BlockIface = "org.freedesktop.UDisks2.Block";
+static const char *FsIface = "org.freedesktop.UDisks2.Filesystem";
+static const char *PartIface = "org.freedesktop.UDisks2.Partition";
+
+DiskMonitor::DiskMonitor(QObject *parent) : QObject(parent) {
+    qDBusRegisterMetaType<InterfaceMap>();
+    qDBusRegisterMetaType<ObjectMap>();
+    // udisks itself polls S.M.A.R.T. every ten minutes; rereading its cache
+    // once a minute is cheap and keeps the temperature current.
+    m_timer.setInterval(60 * 1000);
+    connect(&m_timer, &QTimer::timeout, this, [this] { refresh(false); });
+    m_timer.start();
+    read();
+}
+
+void DiskMonitor::setCurrent(int index) {
+    if (m_disks.isEmpty())
+        index = 0;
+    else
+        index = (index % m_disks.size() + m_disks.size()) % m_disks.size();
+    if (index == m_current)
+        return;
+    m_current = index;
+    emit currentChanged();
+}
+
+void DiskMonitor::next() { setCurrent(m_current + 1); }
+void DiskMonitor::previous() { setCurrent(m_current - 1); }
+
+void DiskMonitor::refresh(bool smartUpdate) {
+    if (!smartUpdate || m_pending > 0) {
+        if (m_pending == 0)
+            read();
+        return;
+    }
+    // Ask each drive for fresh numbers, then read once they have all answered.
+    // nowakeup keeps sleeping hard disks asleep, and no interaction means a
+    // policy that wants a password fails quietly instead of popping a dialog.
+    QVariantMap options{{"nowakeup", true}, {"auth.no_user_interaction", true}};
+    auto bus = QDBusConnection::systemBus();
+    for (const auto &d : std::as_const(m_disks)) {
+        const auto map = d.toMap();
+        const QString kind = map.value("kind").toString();
+        if (kind == "none")
+            continue;
+        auto message = QDBusMessage::createMethodCall(Service, map.value("path").toString(),
+                                                      kind == "nvme" ? NvmeIface : AtaIface, "SmartUpdate");
+        message << options;
+        ++m_pending;
+        auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(message, 30000), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+            watcher->deleteLater();
+            if (--m_pending == 0)
+                read();
+        });
+    }
+    if (m_pending == 0)
+        read();
+}
+
+static QString deviceName(const QVariant &v) {
+    QByteArray bytes = v.toByteArray();
+    while (bytes.endsWith('\0'))
+        bytes.chop(1);
+    return QString::fromLocal8Bit(bytes);
+}
+
+static QStringList mountPoints(const QVariant &v) {
+    QStringList out;
+    if (!v.canConvert<QDBusArgument>())
+        return out;
+    const auto arg = v.value<QDBusArgument>();
+    arg.beginArray();
+    while (!arg.atEnd()) {
+        QByteArray b;
+        arg >> b;
+        out << deviceName(b);
+    }
+    arg.endArray();
+    return out;
+}
+
+// The mounts a person recognizes. Btrfs subvolumes and Fedora Atomic's
+// ostree bind mounts list the same filesystem many times (/sysroot, /etc,
+// /var/log, /usr/share/…), which says nothing about the disk.
+static QStringList usefulMounts(QStringList all) {
+    if (all.contains("/sysroot") && !all.contains("/"))
+        all << "/";
+    QStringList out;
+    static const QRegularExpression noise("^/(sysroot|etc|usr|snap|var/(log|cache|lib|tmp|spool|opt)|var$|var/home$)");
+    for (const auto &m : std::as_const(all))
+        if (!m.isEmpty() && !noise.match(m).hasMatch())
+            out << m;
+    // On Fedora Atomic /home is a symlink to /var/home; show the familiar name.
+    if (all.contains("/var/home") && !all.contains("/home"))
+        out << "/home";
+    return out;
+}
+
+static QString readFile(const QString &path) {
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed() : QString();
+}
+
+// "8.0 GT/s PCIe" and "4" -> "PCIe 3.0 x4".
+static QString pcieText(const QString &speed, const QString &width) {
+    static const QList<QPair<double, QString>> gens{{2.5, "1.0"}, {5, "2.0"}, {8, "3.0"},
+                                                    {16, "4.0"}, {32, "5.0"}, {64, "6.0"}};
+    const double gt = speed.section(' ', 0, 0).toDouble();
+    for (const auto &g : gens)
+        if (qFuzzyCompare(gt, g.first))
+            return QString("PCIe %1 x%2").arg(g.second, width);
+    return speed.isEmpty() ? QString() : QString("%1 x%2").arg(speed, width);
+}
+
+static QString sataText(const QString &spd) {
+    if (spd.startsWith("6.0")) return "SATA/600";
+    if (spd.startsWith("3.0")) return "SATA/300";
+    if (spd.startsWith("1.5")) return "SATA/150";
+    return {};
+}
+
+static QList<Health::AtaAttribute> ataAttributes(const QString &path) {
+    QList<Health::AtaAttribute> list;
+    auto message = QDBusMessage::createMethodCall(Service, path, AtaIface, "SmartGetAttributes");
+    message << QVariantMap{};
+    const auto reply = QDBusConnection::systemBus().call(message, QDBus::Block, 5000);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return list;
+    const auto arg = reply.arguments().first().value<QDBusArgument>();
+    arg.beginArray();
+    while (!arg.atEnd()) {
+        uchar id;
+        QString name;
+        quint16 flags;
+        int value, worst, threshold, unit;
+        qint64 pretty;
+        QVariantMap expansion;
+        arg.beginStructure();
+        arg >> id >> name >> flags >> value >> worst >> threshold >> pretty >> unit >> expansion;
+        arg.endStructure();
+        list.append({id, name, flags, value, worst, threshold, pretty, unit});
+    }
+    arg.endArray();
+    return list;
+}
+
+static QVariantMap nvmeAttributes(const QString &path) {
+    auto message = QDBusMessage::createMethodCall(Service, path, NvmeIface, "SmartGetAttributes");
+    message << QVariantMap{};
+    const auto reply = QDBusConnection::systemBus().call(message, QDBus::Block, 5000);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return {};
+    return qdbus_cast<QVariantMap>(reply.arguments().first());
+}
+
+static QVariantMap row(const QString &id, const QString &name, const QVariant &current, const QVariant &worst,
+                       const QVariant &threshold, const QString &raw, const QString &status) {
+    return {{"id", id}, {"name", name}, {"current", current}, {"worst", worst},
+            {"threshold", threshold}, {"raw", raw}, {"status", status}};
+}
+
+// Made-up drives for screenshots (LINUXDISKINFO_DEMO=1), so no real serial
+// numbers end up in the README.
+static QVariantList demoDisks() {
+    auto disk = [](const QString &model, const QString &size, const QString &health, int life, int temp,
+                   const QString &tempStatus, const QString &mount, const QString &kind) {
+        QVariantList rows;
+        if (kind == "nvme")
+            rows << row("01", "Critical Warning", {}, {}, {}, "0", "good")
+                 << row("02", "Composite Temperature", {}, {}, {}, QString("%1 °C").arg(temp), tempStatus)
+                 << row("03", "Available Spare", {}, {}, {}, "100 %", "good")
+                 << row("04", "Available Spare Threshold", {}, {}, {}, "10 %", "good")
+                 << row("05", "Percentage Used", {}, {}, {}, QString("%1 %").arg(100 - life), "good")
+                 << row("06", "Data Units Read", {}, {}, {}, "4,120,733", "good")
+                 << row("07", "Data Units Written", {}, {}, {}, "6,834,190", "good")
+                 << row("0B", "Power Cycles", {}, {}, {}, "812", "good")
+                 << row("0C", "Power On Hours", {}, {}, {}, "3,402", "good")
+                 << row("0D", "Unsafe Shutdowns", {}, {}, {}, "37", "good")
+                 << row("0E", "Media and Data Integrity Errors", {}, {}, {}, "0", "good");
+        else
+            rows << row("01", "Raw Read Error Rate", 100, 100, 62, "0", "good")
+                 << row("05", "Reallocated Sector Count", 100, 100, 5, health == "caution" ? "8" : "0", health)
+                 << row("09", "Power On Hours", 61, 61, 0, "17,288 h", "good")
+                 << row("0C", "Power Cycle Count", 98, 98, 0, "2,104", "good")
+                 << row("C2", "Temperature", 146, 140, 0, QString("%1 °C").arg(temp), tempStatus)
+                 << row("C5", "Current Pending Sector Count", 100, 100, 0, "0", "good");
+        return QVariantMap{{"path", model}, {"model", model}, {"serial", "DEMO0000000001"}, {"firmware", "1.0"},
+                           {"size", size}, {"device", "/dev/demo"}, {"mountText", mount}, {"shortMount", mount},
+                           {"rotation", kind == "nvme" ? "---- (SSD)" : "5400 RPM"}, {"kind", kind},
+                           {"interface", kind == "nvme" ? "NVM Express" : "Serial ATA"},
+                           {"transfer", kind == "nvme" ? "PCIe 4.0 x4 | PCIe 4.0 x4" : "SATA/600 | SATA/600"},
+                           {"standard", kind == "nvme" ? "NVM Express 1.4" : "----"},
+                           {"features", kind == "nvme" ? "S.M.A.R.T., TRIM, VolatileWriteCache" : "S.M.A.R.T., APM, NCQ"},
+                           {"temperature", temp}, {"temperatureStatus", tempStatus}, {"health", health},
+                           {"life", life}, {"powerOnHours", kind == "nvme" ? "3,402 h" : "17,288 h"},
+                           {"powerOnCount", kind == "nvme" ? "812" : "2,104"},
+                           {"hostReads", kind == "nvme" ? "2,110 GB" : "----"},
+                           {"hostWrites", kind == "nvme" ? "3,499 GB" : "----"}, {"attributes", rows}};
+    };
+    return {disk("Example NVMe SSD 2TB", "2,000.4 GB", "good", 97, 41, "good", "/", "nvme"),
+            disk("Example HDD 1TB", "1,000.2 GB", "caution", -1, 38, "good", "/data", "ata"),
+            disk("Example HDD 500GB", "500.1 GB", "good", -1, 52, "caution", "/backup", "ata")};
+}
+
+void DiskMonitor::read() {
+    if (qEnvironmentVariableIsSet("LINUXDISKINFO_DEMO")) {
+        m_disks = demoDisks();
+        m_updated = QLocale().toString(QTime(10, 30), QLocale::ShortFormat);
+        emit changed();
+        return;
+    }
+    auto bus = QDBusConnection::systemBus();
+    QDBusInterface manager(Service, "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", bus);
+    QDBusReply<ObjectMap> reply = manager.call("GetManagedObjects");
+    if (!reply.isValid()) {
+        m_error = tr("Cannot reach udisks (%1). Install udisks2 and make sure its service can start.")
+                      .arg(reply.error().message());
+        m_disks.clear();
+        emit changed();
+        return;
+    }
+    const ObjectMap objects = reply.value();
+
+    // Map each drive to its whole-disk device and to the places its
+    // filesystems are mounted, following unlocked LUKS devices back to the
+    // partition they live on.
+    QHash<QString, QString> driveOfBlock, wholeDevice;
+    QHash<QString, quint64> wholeSize;
+    QHash<QString, QStringList> mounts;
+    for (auto it = objects.begin(); it != objects.end(); ++it) {
+        const auto block = it.value().value(BlockIface);
+        if (block.isEmpty())
+            continue;
+        const QString drive = block.value("Drive").value<QDBusObjectPath>().path();
+        if (drive.size() > 1)
+            driveOfBlock.insert(it.key().path(), drive);
+        if (drive.size() > 1 && !it.value().contains(PartIface)) {
+            wholeDevice.insert(drive, deviceName(block.value("Device")));
+            wholeSize.insert(drive, block.value("Size").toULongLong());
+        }
+    }
+    for (auto it = objects.begin(); it != objects.end(); ++it) {
+        const auto block = it.value().value(BlockIface);
+        if (block.isEmpty() || !it.value().contains(FsIface))
+            continue;
+        QString owner = it.key().path();
+        for (int hops = 0; hops < 3 && !driveOfBlock.contains(owner); ++hops)
+            owner = objects.value(QDBusObjectPath(owner)).value(BlockIface).value("CryptoBackingDevice")
+                        .value<QDBusObjectPath>().path();
+        const QString drive = driveOfBlock.value(owner);
+        if (!drive.isEmpty())
+            mounts[drive] << mountPoints(it.value().value(FsIface).value("MountPoints"));
+    }
+
+    QList<QVariantMap> found;
+    for (auto it = objects.begin(); it != objects.end(); ++it) {
+        const auto drive = it.value().value(DriveIface);
+        if (drive.isEmpty())
+            continue;
+        const QString path = it.key().path();
+        // Some NVMe drives report a size of 0 on the drive object (seen with
+        // udisks 2.11 on Fedora), so the whole-disk block device has the
+        // final word. Card readers and optical drives without media have
+        // neither and are left out.
+        const quint64 size = qMax(drive.value("Size").toULongLong(), wholeSize.value(path));
+        if (size == 0 || drive.value("Optical").toBool())
+            continue;
+
+        QVariantMap d;
+        const QString device = wholeDevice.value(path);
+        const QString sysBlock = "/sys/block/" + QFileInfo(device).fileName();
+        const int rotation = drive.value("RotationRate").toInt();
+        const QString bus = drive.value("ConnectionBus").toString();
+        const bool isNvme = it.value().contains(NvmeIface);
+        const bool isAta = it.value().contains(AtaIface);
+        const Health::Kind kind = isNvme ? Health::Kind::Nvme : rotation != 0 ? Health::Kind::Hdd : Health::Kind::Ssd;
+
+        QStringList mp = usefulMounts(mounts.value(path));
+        mp.removeDuplicates();
+        std::sort(mp.begin(), mp.end(), [](const QString &a, const QString &b) { return a.size() < b.size(); });
+
+        d["path"] = path;
+        d["model"] = QString(drive.value("Vendor").toString() + ' ' + drive.value("Model").toString()).trimmed();
+        d["serial"] = drive.value("Serial").toString();
+        d["firmware"] = drive.value("Revision").toString();
+        d["size"] = Health::capacityText(size);
+        d["device"] = device;
+        d["mounts"] = mp;
+        d["mountText"] = mp.isEmpty() ? device : mp.join("  ");
+        // The drive buttons have room for about eight characters: a short
+        // mount point like / or /home, otherwise the device name.
+        d["shortMount"] = !mp.isEmpty() && mp.first().size() <= 8 ? mp.first() : QFileInfo(device).fileName();
+        d["rotation"] = rotation == 0 ? QStringLiteral("---- (SSD)")
+                      : rotation < 0  ? tr("Unknown") : QString("%1 RPM").arg(rotation);
+        d["kind"] = isNvme ? "nvme" : isAta ? "ata" : "none";
+        d["removable"] = drive.value("Removable").toBool();
+
+        QStringList features;
+        const QString trim = readFile(sysBlock + "/queue/discard_max_bytes");
+        const bool hasTrim = !trim.isEmpty() && trim != "0";
+        QString interface, transfer, standard = "----";
+        int temperature = -1, life = -1, warnTemp = 0, critTemp = 0;
+        QString status = "unknown", powerOnHours = "----", powerOnCount = "----",
+                hostReads = "----", hostWrites = "----";
+        QVariantList table;
+
+        if (isNvme) {
+            const auto nvme = it.value().value(NvmeIface);
+            interface = "NVM Express";
+            standard = "NVM Express " + nvme.value("NVMeRevision").toString();
+            const QString pci = sysBlock + "/device/device/";
+            const QString now = pcieText(readFile(pci + "current_link_speed"), readFile(pci + "current_link_width"));
+            const QString max = pcieText(readFile(pci + "max_link_speed"), readFile(pci + "max_link_width"));
+            transfer = now.isEmpty() ? QString() : now + " | " + max;
+            features << "S.M.A.R.T.";
+            if (hasTrim) features << "TRIM";
+            if (readFile(sysBlock + "/queue/write_cache") == "write back") features << "VolatileWriteCache";
+
+            const QVariantMap a = nvmeAttributes(path);
+            const int k = nvme.value("SmartTemperature").toInt();
+            temperature = k > 0 ? k - 273 : -1;
+            if (!a.isEmpty()) {
+                const auto u = [&](const char *key) { return a.value(key).toULongLong(); };
+                warnTemp = u("wctemp") > 273 ? int(u("wctemp")) - 273 : 0;
+                critTemp = u("cctemp") > 273 ? int(u("cctemp")) - 273 : 0;
+                const int used = int(u("percent_used"));
+                life = qMax(0, 100 - used);
+                const QStringList warnings = nvme.value("SmartCriticalWarning").toStringList();
+                status = Health::nvmeStatus(warnings, int(u("avail_spare")), int(u("spare_thresh")), u("media_errors"), life);
+                hostReads = Health::totalText(double(u("total_data_read")));
+                hostWrites = Health::totalText(double(u("total_data_written")));
+                powerOnHours = QString("%1 h").arg(QLocale().toString(nvme.value("SmartPowerOnHours").toULongLong()));
+                powerOnCount = QLocale().toString(u("power_cycles"));
+                const QLocale l;
+                const QString warn = warnings.isEmpty() ? "good" : "bad";
+                table << row("01", "Critical Warning", {}, {}, {}, warnings.isEmpty() ? "0" : warnings.join(", "), warn)
+                      << row("02", "Composite Temperature", {}, {}, {}, temperature > 0 ? QString("%1 °C").arg(temperature) : "----",
+                             Health::temperatureStatus(temperature, kind, warnTemp, critTemp))
+                      << row("03", "Available Spare", {}, {}, {}, QString("%1 %").arg(u("avail_spare")),
+                             u("avail_spare") < u("spare_thresh") ? "bad" : "good")
+                      << row("04", "Available Spare Threshold", {}, {}, {}, QString("%1 %").arg(u("spare_thresh")), "good")
+                      << row("05", "Percentage Used", {}, {}, {}, QString("%1 %").arg(used), used >= 90 ? "caution" : "good")
+                      << row("06", "Data Units Read", {}, {}, {}, l.toString(u("total_data_read") / 512000), "good")
+                      << row("07", "Data Units Written", {}, {}, {}, l.toString(u("total_data_written") / 512000), "good")
+                      << row("0A", "Controller Busy Time", {}, {}, {}, l.toString(u("ctrl_busy_time")), "good")
+                      << row("0B", "Power Cycles", {}, {}, {}, l.toString(u("power_cycles")), "good")
+                      << row("0C", "Power On Hours", {}, {}, {}, l.toString(nvme.value("SmartPowerOnHours").toULongLong()), "good")
+                      << row("0D", "Unsafe Shutdowns", {}, {}, {}, l.toString(u("unsafe_shutdowns")), "good")
+                      << row("0E", "Media and Data Integrity Errors", {}, {}, {}, l.toString(u("media_errors")),
+                             u("media_errors") ? "caution" : "good")
+                      << row("0F", "Number of Error Information Log Entries", {}, {}, {}, l.toString(u("num_err_log_entries")), "good");
+            }
+        } else if (isAta) {
+            const auto ata = it.value().value(AtaIface);
+            interface = bus == "usb" ? "USB (Serial ATA)" : "Serial ATA";
+            // The SATA link this disk sits on: /sys/block/sda resolves through
+            // .../ataN/..., and /sys/class/ata_link/linkN has its speed.
+            const auto m = QRegularExpression("/ata(\\d+)/").match(QFileInfo(sysBlock).canonicalFilePath());
+            if (m.hasMatch()) {
+                const QString link = "/sys/class/ata_link/link" + m.captured(1) + "/";
+                const QString now = sataText(readFile(link + "sata_spd"));
+                transfer = now.isEmpty() ? QString() : now + " | SATA/600";
+            }
+            if (ata.value("SmartSupported").toBool()) features << "S.M.A.R.T.";
+            if (ata.value("ApmSupported").toBool()) features << "APM";
+            if (ata.value("AamSupported").toBool()) features << "AAM";
+            if (readFile(sysBlock + "/device/queue_depth").toInt() > 1) features << "NCQ";
+            if (hasTrim) features << "TRIM";
+            if (ata.value("WriteCacheSupported").toBool()) features << "VolatileWriteCache";
+
+            const double kelvin = ata.value("SmartTemperature").toDouble();
+            temperature = kelvin > 0 ? qRound(kelvin - 273.15) : -1;
+            const auto attributes = ata.value("SmartEnabled").toBool() ? ataAttributes(path) : QList<Health::AtaAttribute>{};
+            status = Health::ataStatus(attributes, ata.value("SmartFailing").toBool(), kind == Health::Kind::Ssd);
+            if (kind == Health::Kind::Ssd)
+                life = Health::ataLife(attributes);
+            const quint64 seconds = ata.value("SmartPowerOnSeconds").toULongLong();
+            if (seconds > 0)
+                powerOnHours = QString("%1 h").arg(QLocale().toString(seconds / 3600));
+            for (const auto &a : attributes) {
+                if (a.id == 12) powerOnCount = QLocale().toString(Health::rawValue(a));
+                if (a.id == 241 && a.unit == 7) hostWrites = Health::rawText(a);
+                if (a.id == 242 && a.unit == 7) hostReads = Health::rawText(a);
+                table << row(QString("%1").arg(a.id, 2, 16, QChar('0')).toUpper(), Health::attributeName(a.id, a.name),
+                             a.value, a.worst, a.threshold, Health::rawText(a), Health::attributeStatus(a));
+            }
+        } else {
+            interface = bus == "usb" ? "USB" : tr("Unknown");
+        }
+
+        d["interface"] = interface;
+        d["transfer"] = transfer.isEmpty() ? QStringLiteral("----") : transfer;
+        d["standard"] = standard;
+        d["features"] = features.join(", ");
+        d["temperature"] = temperature;
+        d["temperatureStatus"] = Health::temperatureStatus(temperature, kind, warnTemp, critTemp);
+        d["health"] = status;
+        d["life"] = life;
+        d["powerOnHours"] = powerOnHours;
+        d["powerOnCount"] = powerOnCount;
+        d["hostReads"] = hostReads;
+        d["hostWrites"] = hostWrites;
+        d["attributes"] = table;
+        d["sortKey"] = drive.value("SortKey").toString();
+        found << d;
+    }
+    std::sort(found.begin(), found.end(), [](const QVariantMap &a, const QVariantMap &b) {
+        return a.value("sortKey").toString() < b.value("sortKey").toString();
+    });
+
+    m_disks.clear();
+    for (const auto &d : found)
+        m_disks << d;
+    m_error = m_disks.isEmpty() ? tr("udisks reports no drives.") : QString();
+    m_updated = QLocale().toString(QTime::currentTime(), QLocale::ShortFormat);
+    if (m_current >= m_disks.size())
+        m_current = 0;
+    emit changed();
+    emit currentChanged();
+}

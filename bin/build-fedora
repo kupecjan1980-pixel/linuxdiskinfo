@@ -1,0 +1,33 @@
+#!/bin/sh
+# Builds a Fedora binary, for Bazzite and other Fedora Atomic desktops whose
+# system Qt the app then uses, inside a podman container on HOST (ssh), and
+# installs it there for that user in ~/.local without touching the system.
+#   bin/build-fedora bazzite@deskmini [fedora-release]
+set -eu
+
+HOST="$1"
+RELEASE="${2:-45}"
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+
+tar -C "$ROOT" --exclude=./build --exclude=./build-fedora --exclude=./.git -czf - . |
+    ssh "$HOST" 'rm -rf ~/.cache/linuxdiskinfo-src && mkdir -p ~/.cache/linuxdiskinfo-src && tar -C ~/.cache/linuxdiskinfo-src -xzf -'
+
+# Build against the same Qt release the host has, so the binary never asks
+# for symbols newer than the system's libraries.
+ssh "$HOST" RELEASE="$RELEASE" sh -s <<'REMOTE'
+set -eu
+QT="$(rpm -q --qf '%{VERSION}' qt6-qtbase)"
+podman run --rm -v "$HOME/.cache/linuxdiskinfo-src:/src:Z" "registry.fedoraproject.org/fedora:$RELEASE" sh -c "
+    set -e
+    dnf -y -q install gcc-c++ make qt6-qtbase-devel-$QT qt6-qtdeclarative-devel-$QT >/dev/null 2>&1 ||
+        dnf -y -q install gcc-c++ make qt6-qtbase-devel qt6-qtdeclarative-devel >/dev/null
+    rm -rf /src/build && mkdir /src/build && cd /src/build
+    qmake6 ../linuxdiskinfo.pro >/dev/null && make -j\$(nproc) >/dev/null
+    echo built against Qt \$(rpm -q --qf '%{VERSION}' qt6-qtbase-devel)"
+SRC="$HOME/.cache/linuxdiskinfo-src"
+install -Dm755 "$SRC/build/linuxdiskinfo" "$HOME/.local/bin/linuxdiskinfo"
+install -Dm644 "$SRC/pkgbuild/linuxdiskinfo.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/linuxdiskinfo.svg"
+sed "s|^Exec=linuxdiskinfo|Exec=$HOME/.local/bin/linuxdiskinfo|" "$SRC/pkgbuild/linuxdiskinfo.desktop" \
+    > "$HOME/.local/share/applications/linuxdiskinfo.desktop"
+"$HOME/.local/bin/linuxdiskinfo" list || true
+REMOTE
