@@ -14,7 +14,7 @@ namespace Hardware {
 
 QVariantMap Info::toMap() const {
     return {{"product", product}, {"controller", controller}, {"dram", dram}, {"nand", nand},
-            {"cache", cache}, {"notes", notes}, {"known", known}, {"reported", reported}};
+            {"cache", cache}, {"chip", chip}, {"notes", notes}, {"known", known}, {"reported", reported}};
 }
 
 static QString readFile(const QString &path) {
@@ -99,22 +99,54 @@ Info fromPci(const QString &vendorName, const QString &pciName) {
     return info;
 }
 
-Info fromDatabase(const QString &model, const QString &firmware, const QByteArray &catalog, quint64 bytes) {
-    QByteArray json = catalog;
-    if (json.isEmpty()) {
-        // The built-in database, or the one the updater fetched from GitHub
-        // when that one is newer.
-        QFile builtin(":/drives.json");
-        if (builtin.open(QIODevice::ReadOnly))
-            json = builtin.readAll();
-        QFile cached(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/linuxdiskinfo/drives.json");
-        if (cached.open(QIODevice::ReadOnly)) {
-            const QByteArray fetched = cached.readAll();
-            auto version = [](const QByteArray &j) { return QJsonDocument::fromJson(j).object().value("version").toInt(); };
-            if (version(fetched) > version(json))
-                json = fetched;
-        }
+// The built-in database, or the one the updater fetched from GitHub when
+// that one is newer.
+static QByteArray database() {
+    QByteArray json;
+    QFile builtin(":/drives.json");
+    if (builtin.open(QIODevice::ReadOnly))
+        json = builtin.readAll();
+    QFile cached(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/linuxdiskinfo/drives.json");
+    if (cached.open(QIODevice::ReadOnly)) {
+        const QByteArray fetched = cached.readAll();
+        auto version = [](const QByteArray &j) { return QJsonDocument::fromJson(j).object().value("version").toInt(); };
+        if (version(fetched) > version(json))
+            json = fetched;
     }
+    return json;
+}
+
+QString chipText(const QString &controller, const QByteArray &catalog) {
+    if (controller.isEmpty())
+        return {};
+    const auto chips = QJsonDocument::fromJson(catalog.isEmpty() ? database() : catalog).object().value("controllers").toArray();
+    const QLocale locale;
+    for (const auto &v : chips) {
+        const auto c = v.toObject();
+        if (!QRegularExpression(c.value("match").toString(), QRegularExpression::CaseInsensitiveOption).match(controller).hasMatch())
+            continue;
+        QStringList parts;
+        QString cores = QString("%1× %2").arg(c.value("cores").toInt()).arg(c.value("arch").toString());
+        if (c.contains("mhz"))
+            cores += QString(" %1 MHz").arg(locale.toString(c.value("mhz").toInt()));
+        parts << cores;
+        if (c.contains("nm"))
+            parts << QString("%1 %2 nm").arg(c.value("foundry").toString()).arg(c.value("nm").toInt());
+        if (c.contains("channels")) {
+            QString ch = QString("%1 channels").arg(c.value("channels").toInt());
+            if (c.contains("mts"))
+                ch += QString(" %1 MT/s").arg(locale.toString(c.value("mts").toInt()));
+            parts << ch;
+        } else {
+            parts << "foundry and channels not listed";
+        }
+        return parts.join(" · ");
+    }
+    return {};
+}
+
+Info fromDatabase(const QString &model, const QString &firmware, const QByteArray &catalog, quint64 bytes) {
+    const QByteArray json = catalog.isEmpty() ? database() : catalog;
     Info info;
     const auto entries = QJsonDocument::fromJson(json).object().value("drives").toArray();
     for (const auto &v : entries) {
@@ -222,6 +254,7 @@ Info describe(const QString &model, const QString &firmware, const QString &sysB
             info.dram = byPci.dram;
         }
     }
+    info.chip = chipText(info.controller);
     info.dram = dramText(info);
     info.nand = nandText(info, ssd);
     // Values from SSD databases rather than the maker say so where they stand.

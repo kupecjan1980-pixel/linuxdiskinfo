@@ -1,6 +1,6 @@
 {
-  "version": 20261211,
-  "about": "What drives are built from, for the facts no interface reports. 'model' is a case-insensitive regular expression over the model string udisks reports (it may carry a brand prefix). 'dramSizes' maps nominal capacities in GB to the DRAM fitted; 'reported' lists fields taken from databases or listings rather than the maker or a teardown. NVMe controllers and DRAM-less drives are detected from the drive itself and override this file.",
+  "version": 20261212,
+  "about": "What drives are built from, for the facts no interface reports. 'model' is a case-insensitive regular expression over the model string udisks reports (it may carry a brand prefix). 'dramSizes' maps nominal capacities in GB to the DRAM fitted; 'reported' lists fields taken from databases or listings rather than the maker or a teardown. NVMe controllers and DRAM-less drives are detected from the drive itself and override this file. Controller chips (cores, clock, foundry, flash channels) follow the TechPowerUp SSD database.",
   "drives": [
     {
       "model": "^MKNSSDTS\\d+[GT]B",
@@ -353,6 +353,103 @@
       "product": "Toshiba DT01ACA 1 TB · 3.5\"",
       "cache": "32 MB",
       "notes": "7200 RPM, conventional (CMR) recording."
+    }
+  ],
+  "controllers": [
+    {
+      "match": "IG5216",
+      "cores": 2,
+      "arch": "Cortex-R5",
+      "mhz": 525,
+      "foundry": "TSMC",
+      "nm": 28,
+      "channels": 4,
+      "mts": 1066
+    },
+    {
+      "match": "SM2258",
+      "cores": 1,
+      "arch": "ARC",
+      "mhz": 400,
+      "foundry": "TSMC",
+      "nm": 40,
+      "channels": 4
+    },
+    {
+      "match": "SM2267XT",
+      "cores": 2,
+      "arch": "Cortex-R5",
+      "mhz": 650,
+      "foundry": "TSMC",
+      "nm": 28,
+      "channels": 4,
+      "mts": 1200
+    },
+    {
+      "match": "SM2269XT",
+      "cores": 2,
+      "arch": "Cortex-R8",
+      "mhz": 650,
+      "foundry": "TSMC",
+      "nm": 12,
+      "channels": 4,
+      "mts": 1600
+    },
+    {
+      "match": "E13T",
+      "cores": 2,
+      "arch": "Cortex-R5",
+      "mhz": 667,
+      "foundry": "TSMC",
+      "nm": 28,
+      "channels": 4,
+      "mts": 667
+    },
+    {
+      "match": "E21T",
+      "cores": 3,
+      "arch": "Cortex-R5",
+      "mhz": 1000,
+      "foundry": "TSMC",
+      "nm": 12,
+      "channels": 4,
+      "mts": 1600
+    },
+    {
+      "match": "\\bE18\\b|PS5018",
+      "cores": 3,
+      "arch": "Cortex-R5, plus 2 slower CoXProcessor cores",
+      "mhz": 1000
+    },
+    {
+      "match": "\\bE25\\b|PS5025",
+      "cores": 4,
+      "arch": "Cortex-R5",
+      "mhz": 650,
+      "foundry": "TSMC",
+      "nm": 12,
+      "channels": 4,
+      "mts": 2400
+    },
+    {
+      "match": "\\bE26\\b|PS5026",
+      "cores": 5,
+      "arch": "Cortex-R5 and RISC-V",
+      "mhz": 1000,
+      "foundry": "TSMC",
+      "nm": 12,
+      "channels": 8,
+      "mts": 2400
+    },
+    {
+      "match": "MAP1602",
+      "cores": 4,
+      "arch": "Cortex-R5",
+      "mhz": 1000,
+      "foundry": "TSMC",
+      "nm": 12,
+      "channels": 4,
+      "mts": 2400
     }
   ]
 }
