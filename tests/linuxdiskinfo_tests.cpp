@@ -207,7 +207,7 @@ private slots:
         QCOMPARE(hgst.cache, QString("32 MB"));
         QVERIFY(hgst.product.contains("Z7K500"));
         const auto transcend = Hardware::fromDatabase("TS256GMTS430S", "");
-        QCOMPARE(transcend.nand, QString("3D TLC"));
+        QCOMPARE(transcend.nand, QString("Micron 64-layer TLC"));
         QVERIFY(Hardware::fromDatabase("No Such Drive 9000", "").product.isEmpty());
         // Firmware can narrow an entry down.
         const QByteArray catalog = R"({"drives":[{"model":"^X1","firmware":"^A","nand":"TLC"},{"model":"^X1","nand":"QLC"}]})";
@@ -245,6 +245,23 @@ private slots:
         QCOMPARE(Updater::pickAsset(names, "6.11.2"), QString("linuxdiskinfo-x86_64-qt6.11"));
         QCOMPARE(Updater::pickAsset(names, "6.13.1"), QString("linuxdiskinfo-x86_64-qt6.12"));
         QVERIFY(Updater::pickAsset(names, "6.10.0").isEmpty());
+    }
+
+    void dramAndNandSayWhatIsKnown()
+    {
+        const QByteArray catalog = R"({"drives":[{"model":"^EVO","dram":"LPDDR4","dramSizes":{"500":"512 MB","1000":"1 GB"},
+                                       "nand":"Samsung 128-layer TLC"},{"model":"^CHEAP","nand":"3D TLC","dram":"DDR3"}]})";
+        auto evo = Hardware::fromDatabase("EVO", "", catalog, 1000204886016ULL);
+        QCOMPARE(Hardware::dramText(evo), QString("LPDDR4 · 1 GB"));
+        QCOMPARE(Hardware::nandText(evo, true), QString("Samsung 128-layer TLC"));
+        auto cheap = Hardware::fromDatabase("CHEAP", "", catalog, 256060514304ULL);
+        QCOMPARE(Hardware::dramText(cheap), QString("DDR3 · size not published"));
+        QCOMPARE(Hardware::nandText(cheap, true), QString("3D TLC · maker and layers not published"));
+        QVERIFY(cheap.known);
+        auto unknown = Hardware::fromDatabase("Nobody 1TB", "", catalog, 1000204886016ULL);
+        QVERIFY(!unknown.known);
+        QCOMPARE(Hardware::nandText(unknown, true), QString("Not published"));
+        QVERIFY(Hardware::nandText(unknown, false).isEmpty());
     }
 
 private:

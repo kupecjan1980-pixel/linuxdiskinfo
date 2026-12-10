@@ -32,8 +32,8 @@ static QNetworkRequest request(const QString &url) {
 
 Updater::Updater(const QString &version, QObject *parent)
     : QObject(parent), m_current(QVersionNumber::fromString(version)) {
-    // Once a day while the app is open, plus shortly after it starts.
-    m_timer.setInterval(24 * 60 * 60 * 1000);
+    // Every six hours while the app is open, plus shortly after it starts.
+    m_timer.setInterval(6 * 60 * 60 * 1000);
     connect(&m_timer, &QTimer::timeout, this, &Updater::check);
     m_timer.start();
 }
@@ -219,9 +219,17 @@ void Updater::install() {
     });
 }
 
-void Updater::restart() {
-    QProcess::startDetached(QCoreApplication::applicationFilePath(), QCoreApplication::arguments().mid(1));
+void Updater::restart(const QStringList &arguments) {
+    QProcess::startDetached(QCoreApplication::applicationFilePath(), arguments);
     QCoreApplication::quit();
+}
+
+// The version the user last ran; a newer one shows its notes once.
+QString Updater::takeUpdatedFrom() {
+    QSettings settings(settingsFile(), QSettings::IniFormat);
+    const QString seen = settings.value("seenVersion").toString();
+    settings.setValue("seenVersion", current());
+    return !seen.isEmpty() && QVersionNumber::fromString(seen) < m_current ? seen : QString();
 }
 
 void Updater::checkDatabase() {

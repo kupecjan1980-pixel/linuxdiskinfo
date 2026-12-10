@@ -76,7 +76,7 @@ Popup {
             }
             Button { text: qsTr("Check now"); flat: true; visible: ["idle", "uptodate", "error"].indexOf(updater.state) >= 0; onClicked: updater.check() }
             Button { text: qsTr("Install"); highlighted: true; visible: updater.state === "available" && updater.canInstall; onClicked: updater.install() }
-            Button { text: qsTr("Restart"); highlighted: true; visible: updater.state === "installed"; onClicked: updater.restart() }
+            Button { text: qsTr("Restart"); highlighted: true; visible: updater.state === "installed"; onClicked: win.restartUpdated() }
         }
         CheckBox {
             text: qsTr("Install updates automatically")

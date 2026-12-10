@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1 — 2026-12-10
+
+- **Restarts itself after an update**, like the other apps. It comes back on the same drive and shows "Updated from … to …" with the new notes one click away. It waits while a theme download is running.
+- **Checks for updates every six hours** instead of once a day.
+- **DRAM:** how much the drive has (where the maker publishes it, such as 1 GB on a 1 TB Samsung 970 EVO Plus). DRAM-less drives show how much system RAM they borrow, read from the kernel (for example 64 MB). The DRAM speed shows where it is known; makers rarely publish it.
+- **NAND:** maker and layer count (Micron 176-layer TLC). Where the maker keeps them secret, the row says so instead of staying empty.
+- **"(reported)" values:** some come from SSD databases, not the maker or a teardown. Those values are marked, and the product's tooltip explains it.
+- **Drives the database doesn't know:**
+  - they still show everything the drive reports, including the NVMe controller and DRAM-less detection;
+  - the Product row offers to suggest the drive on GitHub, prefilled with model, firmware and capacity, never the serial number.
+- **Your drives:** Transcend MTS430S and Mushkin Tempest entries now name their reported controller and NAND.
+
 ## 0.2.0 — 2026-12-10
 
 - **What the drive is built from:** product line and form factor, controller, DRAM, NAND type and cache. NVMe controllers come from the drive's own PCI ID. A DRAM-less drive is recognised when it asks the system for memory (HMB). Everything else comes from a built-in database of popular SSDs and hard disks.

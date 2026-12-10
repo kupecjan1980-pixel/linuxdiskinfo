@@ -90,5 +90,10 @@
   "The new version does not start on this system; keeping %1.": "Nová verze se na tomto systému nespustí; zůstává %1.",
   "Cannot replace %1.": "Nelze nahradit %1.",
   "GitHub answered with HTTP %1.": "GitHub odpověděl chybou HTTP %1.",
-  "GitHub cannot be reached (%1).": "GitHub není dostupný (%1)."
+  "GitHub cannot be reached (%1).": "GitHub není dostupný (%1).",
+  "Not in the drive database yet — click to suggest it": "Zatím není v databázi disků — kliknutím ho navrhnete",
+  "This model is not in the drive database yet, so only what the drive reports itself is shown. Click to open a suggestion on GitHub with its model, firmware and capacity (no serial number).": "Tento model zatím není v databázi disků, proto se ukazuje jen to, co disk hlásí sám. Kliknutím otevřete návrh na GitHubu s modelem, firmwarem a kapacitou (bez sériového čísla).",
+  "Not published": "Nezveřejněno",
+  "Updated to %1, restarting…": "Aktualizováno na %1, restartuji…",
+  "Updated from %1 to %2.": "Aktualizováno z %1 na %2."
 }

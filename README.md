@@ -57,6 +57,13 @@ sources:
 3. **Everything else** comes from [`src/drives.json`](src/drives.json): SATA
    SSD controllers, NAND types, hard-disk cache and recording method.
 
+When a drive is not in the database, the app still shows what the drive
+reports itself: the NVMe controller, whether it is DRAM-less and how much
+system RAM it borrows. The Product row then offers to open a suggestion here,
+prefilled with model, firmware and capacity (never the serial number).
+Values taken from SSD databases rather than the maker are marked
+"(reported)".
+
 The app fetches the newest database from this repository, so additions reach
 everyone without a release. Pull requests with more drives are welcome.
 Some drives (Kingston NV1/NV2/NV3, Crucial P2, BX500) change their parts
@@ -67,10 +74,11 @@ only the label on the drive has it.
 
 ## Updates
 
-The app checks GitHub for a new release once a day. When it was installed
+The app checks GitHub for a new release when it starts and every six hours. When it was installed
 for your user (`~/.local/bin`), it downloads the build made for your Qt
 version, test-runs it and swaps it in; the notes of every version you skipped
-appear in the window. You can turn automatic installing off in About (ⓘ).
+appear in the window, and it restarts itself on the same drive. You can turn
+automatic installing off in About (ⓘ).
 A pacman-installed copy only tells you about the update.
 
 From a terminal:

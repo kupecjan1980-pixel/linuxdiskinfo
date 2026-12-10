@@ -23,8 +23,7 @@ ApplicationWindow {
                                                            Math.round(width * 0.42)) : 0
     property bool helpVisible: false
     readonly property var hw: disk && disk.hardware ? disk.hardware : ({})
-    readonly property bool hasChip: !!(hw.controller || hw.dram)
-    readonly property bool hasMedia: !!(hw.nand || hw.cache)
+    readonly property bool isSsd: !!disk && disk.rotation.indexOf("SSD") >= 0
 
     color: c.window
     Material.theme: c.dark ? Material.Dark : Material.Light
@@ -228,16 +227,22 @@ ApplicationWindow {
 
                         // What the drive is built from; rows without anything
                         // known are left out.
-                        FieldLabel { text: qsTr("Product"); visible: !!win.hw.product }
-                        ValueBox { text: win.hw.product || ""; tip: win.hw.notes || ""; Layout.columnSpan: 3; visible: !!win.hw.product }
-                        FieldLabel { text: qsTr("Controller"); visible: win.hasChip }
-                        ValueBox { text: win.hw.controller || "----"; visible: win.hasChip }
-                        FieldLabel { text: qsTr("DRAM"); visible: win.hasChip }
-                        ValueBox { text: win.hw.dram || "----"; numeric: true; visible: win.hasChip }
-                        FieldLabel { text: qsTr("NAND"); visible: win.hasMedia }
-                        ValueBox { text: win.hw.nand || "----"; visible: win.hasMedia }
-                        FieldLabel { text: qsTr("Cache"); visible: win.hasMedia }
-                        ValueBox { text: win.hw.cache || "----"; numeric: true; visible: win.hasMedia }
+                        FieldLabel { text: qsTr("Product") }
+                        ValueBox {
+                            Layout.columnSpan: 3
+                            text: win.hw.product || qsTr("Not in the drive database yet — click to suggest it")
+                            tip: win.hw.known ? (win.hw.notes || "")
+                               : qsTr("This model is not in the drive database yet, so only what the drive reports itself is shown. Click to open a suggestion on GitHub with its model, firmware and capacity (no serial number).")
+                            link: win.hw.known ? "" : (win.hw.suggestUrl || "")
+                        }
+                        FieldLabel { text: qsTr("Controller"); visible: win.isSsd }
+                        ValueBox { text: win.hw.controller || qsTr("Not published"); Layout.columnSpan: 3; visible: win.isSsd }
+                        FieldLabel { text: qsTr("DRAM"); visible: win.isSsd }
+                        ValueBox { text: win.hw.dram || qsTr("Not published"); Layout.columnSpan: 3; visible: win.isSsd }
+                        FieldLabel { text: qsTr("NAND"); visible: win.isSsd }
+                        ValueBox { text: win.hw.nand || qsTr("Not published"); Layout.columnSpan: 3; visible: win.isSsd }
+                        FieldLabel { text: qsTr("Cache"); visible: !win.isSsd && !!win.hw.cache }
+                        ValueBox { text: win.hw.cache || ""; Layout.columnSpan: 3; visible: !win.isSsd && !!win.hw.cache }
                     }
                 }
 
@@ -307,9 +312,31 @@ ApplicationWindow {
                         : qsTr("Version %1 is available.").arg(updater.latest)
                 }
                 Button { text: qsTr("What's new"); onClicked: { aboutDialog.showUpdateNotes = true; aboutDialog.open() } }
-                Button { text: qsTr("Restart"); visible: updater.state === "installed"; highlighted: true; onClicked: updater.restart() }
+                Button { text: qsTr("Restart"); visible: updater.state === "installed"; highlighted: true; onClicked: win.restartUpdated() }
                 Button { text: qsTr("Install"); visible: updater.state === "available" && updater.canInstall; onClicked: updater.install() }
                 ToolButton { text: "✕"; onClicked: updateBanner.updateDismissed = true }
+            }
+        }
+
+        // After an update restart: what changed, one click away.
+        Rectangle {
+            id: justUpdatedBanner
+            visible: justUpdated.visible && !aboutDialog.visible
+            anchors.horizontalCenter: panel.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 18
+            width: justRow.implicitWidth + 32
+            height: justRow.implicitHeight + 20
+            radius: theme.radius
+            color: theme.accent
+            z: 6
+            RowLayout {
+                id: justRow
+                anchors.centerIn: parent
+                spacing: 10
+                Label { id: justUpdated; visible: false; color: theme.accentForeground }
+                Button { text: qsTr("What's new"); onClicked: { aboutDialog.showUpdateNotes = false; aboutDialog.open(); justUpdated.visible = false } }
+                ToolButton { text: "✕"; onClicked: justUpdated.visible = false }
             }
         }
 
@@ -348,7 +375,33 @@ ApplicationWindow {
 
     ThemePicker { id: picker }
     AboutDialog { id: aboutDialog }
+    // Comes back on the same drive after an update restarts the app.
+    function restartUpdated() { updater.restart(["--disk", String(monitor.current + 1)]) }
+
+    // Like the other apps: a freshly installed update restarts the window by
+    // itself, unless a theme download is running (then right after it).
+    Timer {
+        id: autoRestart
+        interval: 4000
+        onTriggered: skins.busy ? restart() : win.restartUpdated()
+    }
+    Connections {
+        target: updater
+        function onChanged() {
+            if (updater.state === "installed" && updater.automatic && !autoRestart.running) {
+                toast.text = qsTr("Updated to %1, restarting…").arg(updater.latest)
+                toastTimer.restart()
+                autoRestart.start()
+            }
+        }
+    }
+
     Component.onCompleted: {
+        const from = updater.takeUpdatedFrom()
+        if (from !== "") {
+            justUpdated.text = qsTr("Updated from %1 to %2.").arg(from).arg(updater.current)
+            justUpdated.visible = true
+        }
         if (startWithThemes) picker.open()
         if (startWithAbout) aboutDialog.open()
     }
