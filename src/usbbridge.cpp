@@ -210,6 +210,13 @@ QVariantMap parse(const QByteArray &id, const QByteArray &s) {
         {"serial", ascii(id, 4, 20)},
         {"firmware", ascii(id, 64, 8)},
         {"nvmeRevision", revision},
+        // What tells the controller (Hardware::fromIdentity): PCI vendor and
+        // subsystem vendor IDs, the subsystem name, and how much host memory
+        // the drive would like (4 KiB units; only DRAM-less drives ask).
+        {"vid", int(le(id, 0, 2))},
+        {"ssvid", int(le(id, 2, 2))},
+        {"nqn", QString::fromLatin1(id.mid(768, 256).constData()).trimmed()},
+        {"hmbMb", int(le(id, 272, 4) / 256)},
         {"warnings", warnings},
         {"temperature", le(s, 1, 2)},
         {"powerOnHours", u128(128)},

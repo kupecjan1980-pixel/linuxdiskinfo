@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.7 — 2026-12-11
+
+- **Controller and DRAM are now read from the drive itself**, also in USB enclosures and for models nobody has entered in the database:
+  - from the drive's NVMe identification, which often names the controller (a Maxio MAP1202, for example), and from whether it asks for system RAM, which only DRAM-less drives do;
+  - this beats the model database, because makers change the parts without changing the model name. Where a drive only gives away the controller's maker, that is shown.
+- **Product row:** an unknown model shows its name and type instead of asking you to suggest it.
+- **New in the database:** Apacer AS2280P4.
+
 ## 0.2.6 — 2026-12-11
 
 - **Version number in the header**, next to the name.

@@ -248,7 +248,7 @@ ApplicationWindow {
                             text: win.hw.product || qsTr("Not in the drive database yet — click to suggest it")
                             tip: win.hw.known ? (win.hw.notes || "")
                                : qsTr("This model is not in the drive database yet, so only what the drive reports itself is shown. Click to open a suggestion on GitHub with its model, firmware and capacity (no serial number).")
-                            link: win.hw.known ? "" : (win.hw.suggestUrl || "")
+                            link: win.hw.known || win.hw.controller || !win.isSsd ? "" : (win.hw.suggestUrl || "")
                         }
                         FieldLabel { text: qsTr("Controller"); visible: win.isSsd }
                         ValueBox { text: win.hw.controller || qsTr("Not published"); Layout.columnSpan: 3; visible: win.isSsd }

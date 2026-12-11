@@ -32,6 +32,20 @@ Info fromPci(const QString &vendorName, const QString &pciName);
 QPair<QString, QString> pciNames(const QString &vendorId, const QString &deviceId,
                                  const QString &idsFile = {});
 
+// What an NVMe drive says about itself in its Identify data, which also
+// comes through a USB bridge, where there is no PCI device to look at.
+struct Identity {
+    int vid = 0, ssvid = 0;
+    QString nqn;
+    int hmbMb = 0; // host memory asked for; only DRAM-less drives do
+};
+
+// The controller and DRAM-lessness from that. Makers that build on a bought
+// controller often leave its maker's marks in: Maxio's firmware names the
+// chip in the subsystem name ("nqn.2014-08.com.maxio:nvme:1202:…" is a
+// MAP1202), InnoGrit's in the subsystem vendor ID.
+Info fromIdentity(const Identity &id, const QString &idsFile = {});
+
 // The model database; catalog is the JSON text (tests pass their own).
 Info fromDatabase(const QString &model, const QString &firmware, const QByteArray &catalog = {}, quint64 bytes = 0);
 
@@ -45,6 +59,6 @@ QString chipText(const QString &controller, const QByteArray &catalog = {});
 
 // Everything known about one drive. sysBlock is /sys/block/<name>.
 Info describe(const QString &model, const QString &firmware, const QString &sysBlock, bool nvme, bool ssd,
-              quint64 bytes);
+              quint64 bytes, const Identity &identity = {});
 
 } // namespace Hardware

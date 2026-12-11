@@ -61,6 +61,9 @@ sources:
    SM2267XT`).
 2. **DRAM-less NVMe drives** are recognised because they ask the kernel for a
    host memory buffer (`/sys/class/nvme/nvmeX/hmb`).
+   In a USB enclosure, and where the PCI ID says nothing, the drive's own
+   Identify data is used: many name the controller in the subsystem name, and
+   DRAM-less ones state how much host memory they want.
 3. **Everything else** comes from [`src/drives.json`](src/drives.json): SATA
    SSD controllers, NAND types, hard-disk cache and recording method.
 
