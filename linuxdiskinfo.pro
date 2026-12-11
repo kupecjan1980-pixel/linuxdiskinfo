@@ -11,7 +11,8 @@ HEADERS += \
     src/skins.h \
     src/theme.h \
     src/translator.h \
-    src/updater.h
+    src/updater.h \
+    src/usbbridge.h
 
 SOURCES += \
     src/main.cpp \
@@ -21,6 +22,7 @@ SOURCES += \
     src/skins.cpp \
     src/theme.cpp \
     src/translator.cpp \
-    src/updater.cpp
+    src/updater.cpp \
+    src/usbbridge.cpp
 
 RESOURCES += src/resources.qrc

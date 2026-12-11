@@ -265,6 +265,34 @@ ApplicationWindow {
                     }
                 }
 
+                // An NVMe drive in a USB enclosure whose bridge needs root to
+                // pass S.M.A.R.T. through: offer to ask for it.
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: !!(win.disk && win.disk.bridgeNeedsAccess)
+                    implicitHeight: bridgeRow.implicitHeight + 16
+                    radius: theme.radius
+                    color: theme.accent
+                    RowLayout {
+                        id: bridgeRow
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 10
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            color: theme.accentForeground
+                            text: monitor.bridgeError ? monitor.bridgeError
+                                : qsTr("This NVMe drive sits behind a %1 USB bridge. Reading its S.M.A.R.T. data needs administrator rights; you will be asked for your password once per session.").arg(win.disk ? win.disk.bridge : "")
+                        }
+                        Button {
+                            text: monitor.bridgeBusy ? qsTr("Reading…") : qsTr("Read S.M.A.R.T.")
+                            enabled: !monitor.bridgeBusy
+                            onClicked: monitor.readBridges()
+                        }
+                    }
+                }
+
                 AttributeList {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
