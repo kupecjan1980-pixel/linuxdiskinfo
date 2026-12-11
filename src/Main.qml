@@ -114,6 +114,7 @@ ApplicationWindow {
                     spacing: 4
                     Label { text: "LinuxDiskInfo"; font.bold: true; font.pixelSize: 15; color: c.labelText }
                     Label { text: "Anime Edition"; font.pixelSize: 15; color: c.labelText; opacity: 0.65 }
+                    Label { text: appVersion; font.pixelSize: 15; color: c.labelText; opacity: 0.65 }
                     Item { Layout.fillWidth: true }
                     Label {
                         text: monitor.updated ? qsTr("Updated %1").arg(monitor.updated) : ""
