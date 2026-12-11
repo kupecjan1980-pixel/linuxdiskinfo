@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6 — 2026-12-11
+
+- **Version number in the header**, next to the name.
+
 ## 0.2.5 — 2026-12-11
 
 - **NVMe drives in USB enclosures now show up like internal drives:** real model, health, temperature and all S.M.A.R.T. data as soon as the app opens or the enclosure is plugged in.
