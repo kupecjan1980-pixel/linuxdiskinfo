@@ -1,7 +1,14 @@
 {
-  "version": 20261212,
+  "version": 20261213,
   "about": "What drives are built from, for the facts no interface reports. 'model' is a case-insensitive regular expression over the model string udisks reports (it may carry a brand prefix). 'dramSizes' maps nominal capacities in GB to the DRAM fitted; 'reported' lists fields taken from databases or listings rather than the maker or a teardown. NVMe controllers and DRAM-less drives are detected from the drive itself and override this file. Controller chips (cores, clock, foundry, flash channels) follow the TechPowerUp SSD database.",
   "drives": [
+    {
+      "model": "\\bAS2280P4( |$)",
+      "product": "Apacer AS2280P4 · M.2 2280, PCIe 3.0 x4",
+      "dram": "None (DRAM-less)",
+      "nand": "3D TLC, varies by batch",
+      "notes": "Apacer builds the AS2280P4 from different controllers (Silicon Motion SM2263XT, Maxio MAP1202) without changing the model number. The controller shown is read from this drive."
+    },
     {
       "model": "^MKNSSDTS\\d+[GT]B",
       "product": "Mushkin Tempest · M.2 2280, PCIe 3.0 x4",

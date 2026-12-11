@@ -247,6 +247,20 @@ private slots:
         QVERIFY(Hardware::pciNames("0x2646", "0xffff", dir.path() + "/pci.ids").second.isEmpty());
     }
 
+    void identityNamesTheController() {
+        QTemporaryDir dir;
+        write(dir.path() + "/pci.ids", "1dbe  INNOGRIT Corporation\n\t5216  NVMe SSD Controller IG5216 [Shasta+] (DRAM-less)\n"
+                                       "1e4b  MAXIO Technology (Hangzhou) Ltd.\n\t1202  NVMe SSD Controller MAP1202 (DRAM-less)\n");
+        const QString ids = dir.path() + "/pci.ids";
+        const auto apacer = Hardware::fromIdentity({0x1f99, 0x1f99, "nqn.2014-08.com.maxio:nvme:1202:M.2:X", 16}, ids);
+        QCOMPARE(apacer.controller, QString("Maxio MAP1202"));
+        QVERIFY(apacer.dram.startsWith("None (DRAM-less)") && apacer.dram.contains("16 MB"));
+        QCOMPARE(Hardware::fromIdentity({0x1f99, 0x1f99, "nqn.2014-08.com.maxio:nvme:9999:X", 0}, ids).controller, QString("Maxio MAP9999"));
+        QVERIFY(Hardware::fromIdentity({0x1dbe, 0x5216, "", 0}, ids).controller.startsWith("InnoGrit IG5216"));
+        QVERIFY(Hardware::fromIdentity({0x1987, 0x1987, "", 0}, ids).controller.startsWith("Phison (the drive"));
+        const auto none = Hardware::fromIdentity({0x144d, 0x144d, "nqn.1994-11.com.samsung:nvme:x", 0}, ids);
+        QVERIFY(none.controller.isEmpty() && none.dram.isEmpty());
+    }
     void databaseMatchesModels()
     {
         const auto hgst = Hardware::fromDatabase("HGST HTS725050A7E630", "GH2ZB550");

@@ -99,6 +99,33 @@ Info fromPci(const QString &vendorName, const QString &pciName) {
     return info;
 }
 
+Info fromIdentity(const Identity &id, const QString &idsFile) {
+    Info info;
+    static const QHash<QString, QString> makers{{"1e4b", "Maxio"}, {"1dbe", "InnoGrit"}, {"126f", "Silicon Motion"},
+                                                {"1987", "Phison"}, {"10ec", "Realtek"}};
+    QString vendor = QString("%1").arg(id.vid, 4, 16, QChar('0')), chip;
+    const auto maxio = QRegularExpression("com\\.maxio:nvme:(\\d{4})\\b").match(id.nqn);
+    if (maxio.hasMatch()) {
+        vendor = "1e4b";
+        chip = maxio.captured(1);
+    } else if (makers.contains(vendor) && id.ssvid != id.vid && id.ssvid > 0) {
+        chip = QString("%1").arg(id.ssvid, 4, 16, QChar('0'));
+    }
+    if (!chip.isEmpty()) {
+        const auto names = pciNames(vendor, chip, idsFile);
+        info = fromPci(names.first, names.second);
+        info.product.clear();
+        if (info.controller.isEmpty() && maxio.hasMatch())
+            info.controller = "Maxio MAP" + chip;
+    }
+    if (id.hmbMb > 0)
+        info.dram = QString("None (DRAM-less) · asks for %1 MB of system RAM in an M.2 slot").arg(id.hmbMb);
+    // At least whose controller it is.
+    if (info.controller.isEmpty() && makers.contains(vendor))
+        info.controller = makers.value(vendor) + " (the drive does not say which)";
+    return info;
+}
+
 // The built-in database, or the one the updater fetched from GitHub when
 // that one is newer.
 static QByteArray database() {
@@ -226,8 +253,24 @@ QString nandText(const Info &info, bool ssd) {
 }
 
 Info describe(const QString &model, const QString &firmware, const QString &sysBlock, bool nvme, bool ssd,
-              quint64 bytes) {
+              quint64 bytes, const Identity &identity) {
     Info info = fromDatabase(model, firmware, {}, bytes);
+    // Parts change under one model name, so what this very drive says beats
+    // the database; only a bare maker's name does not.
+    const auto fromDrive = [&info](const Info &own) {
+        if (!own.controller.isEmpty() && (info.controller.isEmpty() || !own.controller.contains("does not say"))) {
+            info.controller = own.controller;
+            info.reported.removeAll("controller");
+        }
+        if (!own.dram.isEmpty()) {
+            info.dram = own.dram;
+            info.dramSize.clear();
+            info.dramSpeed.clear();
+            info.reported.removeAll("dram");
+        }
+    };
+    if (!nvme)
+        fromDrive(fromIdentity(identity));
     if (nvme) {
         // /sys/block/nvme0n1/device is the controller (nvme0); its device
         // link is the PCI function with the IDs.
@@ -241,6 +284,8 @@ Info describe(const QString &model, const QString &firmware, const QString &sysB
             info.controller = byPci.controller;
             info.reported.removeAll("controller");
         }
+        else
+            fromDrive(fromIdentity({readFile(pci + "vendor").toInt(nullptr, 16), 0, readFile(controller + "/subsysnqn"), 0}));
         if (info.product.isEmpty())
             info.product = byPci.product;
         // The kernel only offers the hmb switch to drives that asked for
@@ -253,6 +298,13 @@ Info describe(const QString &model, const QString &firmware, const QString &sysB
         } else if (info.dram.isEmpty()) {
             info.dram = byPci.dram;
         }
+    }
+    // A model nobody has entered yet: its own name, and the kind of drive.
+    if (info.product.isEmpty() && !model.isEmpty()) {
+        static const QRegularExpression m2("(22(?:30|42|60|80|110))(?!\\d)");
+        const auto size = m2.match(model);
+        info.product = model.simplified() + " · " + (size.hasMatch() && ssd ? "M.2 " + size.captured(1) + ", " : QString())
+                     + (nvme || identity.vid ? "NVMe SSD" : ssd ? "SSD" : "hard disk");
     }
     info.chip = chipText(info.controller);
     info.dram = dramText(info);

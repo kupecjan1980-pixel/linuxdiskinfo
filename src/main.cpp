@@ -24,7 +24,7 @@
 #include <cstring>
 #include <unistd.h>
 
-static const char *Version = "0.2.6";
+static const char *Version = "0.2.7";
 
 static int usage(QTextStream &out) {
     out << "LinuxDiskInfo Anime Edition " << Version << "\n\n"

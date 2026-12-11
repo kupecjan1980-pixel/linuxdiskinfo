@@ -618,7 +618,9 @@ void DiskMonitor::read() {
                 transfer = bridge.usb;
         }
 
-        auto hardware = Hardware::describe(modelName, revision, sysBlock, isNvme, kind != Health::Kind::Hdd, size).toMap();
+        const Hardware::Identity identity{bridged.value("vid").toInt(), bridged.value("ssvid").toInt(),
+                                          bridged.value("nqn").toString(), bridged.value("hmbMb").toInt()};
+        auto hardware = Hardware::describe(modelName, revision, sysBlock, isNvme, kind != Health::Kind::Hdd, size, identity).toMap();
         // Everything a suggestion for the database needs, and nothing that
         // identifies the user's drive (no serial number).
         hardware["suggestUrl"] = QString("https://github.com/kupecjan1980-pixel/linuxdiskinfo/issues/new?title=%1&body=%2")
