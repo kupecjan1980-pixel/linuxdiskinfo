@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.8 — 2026-12-11
+
+- **Fixed: drives in USB enclosures stopped showing S.M.A.R.T. data** after about ten minutes without use. The enclosure puts the drive to sleep, and the S.M.A.R.T. command does not wake it; the app now wakes it first.
+  - **Read S.M.A.R.T.** asks for the password one more time, to replace the helper.
+- **Idle drives in enclosures are left asleep:** the minute refresh only asks a drive that has been used since. Refresh (F5) always reads it.
+- **No more retrying every minute** when an enclosure does not answer; each attempt made the system reset it.
+- **Chip row for the Maxio MAP1202:** cores, foundry and process, and flash channels.
+
 ## 0.2.7 — 2026-12-11
 
 - **Controller and DRAM are now read from the drive itself**, also in USB enclosures and for models nobody has entered in the database:
