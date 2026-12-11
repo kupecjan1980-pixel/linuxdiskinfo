@@ -13,6 +13,7 @@
 #include <fcntl.h>
 #include <scsi/sg.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace UsbBridge {
@@ -253,6 +254,65 @@ int helper() {
         fflush(stdout);
     }
     return 0;
+}
+
+const char *const HelperPath = "/usr/local/libexec/linuxdiskinfo-bridge";
+static const char *const RulePath = "/etc/polkit-1/rules.d/49-linuxdiskinfo.rules";
+
+bool isSetUp() {
+    struct stat st;
+    return stat(HelperPath, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == 0 && !(st.st_mode & (S_IWGRP | S_IWOTH))
+        && access(HelperPath, X_OK) == 0;
+}
+
+// Written beside the target and renamed over it, so there is never half a file.
+static bool install(const QByteArray &data, const QString &path, mode_t mode) {
+    if (!QDir().mkpath(QFileInfo(path).path()))
+        return false;
+    const QByteArray target = QFile::encodeName(path), temp = target + ".new";
+    unlink(temp.constData());
+    const int fd = open(temp.constData(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0)
+        return false;
+    QFile f;
+    bool ok = f.open(fd, QIODevice::WriteOnly, QFileDevice::AutoCloseHandle) && f.write(data) == data.size() && f.flush()
+        && fchmod(fd, mode) == 0 && fsync(fd) == 0;
+    f.close();
+    ok = ok && rename(temp.constData(), target.constData()) == 0;
+    if (!ok)
+        unlink(temp.constData());
+    return ok;
+}
+
+int setup() {
+    umask(022);
+    QFile self("/proc/self/exe");
+    const QByteArray program = self.open(QIODevice::ReadOnly) ? self.readAll() : QByteArray();
+    // On Fedora Atomic /usr/local is a link to /var/usrlocal, and polkit may
+    // see either name.
+    QDir().mkpath(QFileInfo(HelperPath).path());
+    const QString real = QFileInfo(QFileInfo(HelperPath).path()).canonicalFilePath() + "/" + QFileInfo(HelperPath).fileName();
+    const QByteArray rule = QString(R"(// Written by LinuxDiskInfo: reads the S.M.A.R.T. data of NVMe drives in USB
+// enclosures without a password. Undo: linuxdiskinfo usb-access --remove
+polkit.addRule(function(action, subject) {
+    var programs = ["%1", "%2"];
+    if (action.id == "org.freedesktop.policykit.exec" && subject.local && subject.active &&
+        programs.indexOf(action.lookup("program")) >= 0 &&
+        programs.some(function(p) { return action.lookup("command_line") == p + " bridge-helper"; }))
+        return polkit.Result.YES;
+});
+)").arg(QString(HelperPath), real).toUtf8();
+    // The rule first: the app takes the program being there as "set up".
+    if (program.isEmpty() || !install(rule, RulePath, 0644) || !install(program, HelperPath, 0755))
+        fprintf(stderr, "linuxdiskinfo: could not set up %s: %s\n", HelperPath, strerror(errno));
+    return helper();   // (reading works this time either way)
+}
+
+int remove() {
+    bool ok = true;
+    for (const char *path : {HelperPath, RulePath})
+        ok = (unlink(path) == 0 || errno == ENOENT) && ok;
+    return ok ? 0 : 1;
 }
 
 }

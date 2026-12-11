@@ -21,10 +21,12 @@ switchable skins instead of separate editions.
   over D-Bus, so it needs no password, setuid helper or smartctl. Sleeping
   hard disks are not woken.
 - **NVMe drives in USB enclosures** (JMicron JMS583, ASMedia ASM2362/2364,
-  Realtek RTL9210/9220): udisks only sees a USB disk there, so **Read
-  S.M.A.R.T.** asks for your password once per session (pkexec) and a small
+  Realtek RTL9210/9220): udisks only sees a USB disk there, so a small
   helper reads the drive through the bridge chip with read-only commands, as
-  CrystalDiskInfo does. `linuxdiskinfo list --usb` does the same.
+  CrystalDiskInfo does. **Read S.M.A.R.T.** asks for your password once to set
+  it up (a root-owned copy in `/usr/local/libexec` and a polkit rule for it);
+  after that these drives show up like internal ones. Undo with
+  `linuxdiskinfo usb-access --remove`.
 - **Themes switch live**, from a picture grid (`T`) or with `[` and `]`. The
   choice is remembered.
 - **The anime themes are fetched** from CrystalDiskInfo's official

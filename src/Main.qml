@@ -283,7 +283,7 @@ ApplicationWindow {
                             wrapMode: Text.WordWrap
                             color: theme.accentForeground
                             text: monitor.bridgeError ? monitor.bridgeError
-                                : qsTr("This NVMe drive sits behind a %1 USB bridge. Reading its S.M.A.R.T. data needs administrator rights; you will be asked for your password once per session.").arg(win.disk ? win.disk.bridge : "")
+                                : qsTr("This NVMe drive sits behind a %1 USB bridge. Reading its S.M.A.R.T. data needs administrator rights: enter your password once, and from then on it is read by itself, like an internal drive.").arg(win.disk ? win.disk.bridge : "")
                         }
                         Button {
                             text: monitor.bridgeBusy ? qsTr("Reading…") : qsTr("Read S.M.A.R.T.")

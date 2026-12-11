@@ -145,16 +145,21 @@ void Updater::check() {
             const auto version = QVersionNumber::fromString(r.value("tag_name").toString().remove('v'));
             if (version <= m_current)
                 continue;
+            QStringList names;
+            QHash<QString, QString> urls;
+            for (const auto &a : r.value("assets").toArray()) {
+                names << a.toObject().value("name").toString();
+                urls.insert(names.last(), a.toObject().value("browser_download_url").toString());
+            }
+            // A release whose build for this system's Qt isn't there (yet) is
+            // not offered: there would be nothing to install.
+            const QString asset = pickAsset(names, qVersion());
+            if (asset.isEmpty() && QFileInfo(QCoreApplication::applicationDirPath()).isWritable())
+                continue;
             notes << "### " + version.toString() + "\n\n" + r.value("body").toString().trimmed();
             if (version > newest) {
                 newest = version;
-                QStringList names;
-                QHash<QString, QString> urls;
-                for (const auto &a : r.value("assets").toArray()) {
-                    names << a.toObject().value("name").toString();
-                    urls.insert(names.last(), a.toObject().value("browser_download_url").toString());
-                }
-                assetUrl = urls.value(pickAsset(names, qVersion()));
+                assetUrl = urls.value(asset);
             }
         }
         if (newest.isNull()) {

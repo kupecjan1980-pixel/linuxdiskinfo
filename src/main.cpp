@@ -21,14 +21,18 @@
 #include "updater.h"
 #include "usbbridge.h"
 
-static const char *Version = "0.2.4";
+#include <cstring>
+#include <unistd.h>
+
+static const char *Version = "0.2.5";
 
 static int usage(QTextStream &out) {
     out << "LinuxDiskInfo Anime Edition " << Version << "\n\n"
         << "  linuxdiskinfo [open] [--disk N] [--themes] [--about]\n"
         << "                                     open the window (on drive N, or the theme picker)\n"
         << "  linuxdiskinfo list [--json] [--usb]  print every drive's health; --usb also reads NVMe\n"
-        << "                                     drives in USB enclosures (asks for the password via pkexec)\n"
+        << "                                     drives in USB enclosures (asks for the password the first time)\n"
+        << "  linuxdiskinfo usb-access --remove  take back the password-free reading of USB enclosures\n"
         << "  linuxdiskinfo themes [--json]      list installed themes\n"
         << "  linuxdiskinfo themes download <Shizuku|KureiKei|Aoi>\n"
         << "  linuxdiskinfo themes import <zip or folder>\n"
@@ -41,9 +45,13 @@ static int list(QGuiApplication &app, bool json, bool usb) {
     DiskMonitor monitor;
     QTextStream out(stdout);
     if (usb) {
-        monitor.readBridges();
-        while (monitor.bridgeBusy())
-            app.processEvents(QEventLoop::WaitForMoreEvents);
+        if (!monitor.bridgeBusy())
+            monitor.readBridges();
+    }
+    // (once set up, these drives are read by themselves, also without --usb)
+    while (monitor.bridgeBusy())
+        app.processEvents(QEventLoop::WaitForMoreEvents);
+    if (usb) {
         if (!monitor.bridgeError().isEmpty())
             QTextStream(stderr) << monitor.bridgeError() << "\n";
     }
@@ -155,6 +163,15 @@ int main(int argc, char *argv[]) {
     // no display and none of the rest of the app.
     if (command == "bridge-helper")
         return UsbBridge::helper();
+    if (command == "bridge-setup")
+        return UsbBridge::setup();
+    if (command == "bridge-remove")
+        return UsbBridge::remove();
+    if (command == "usb-access" && argc > 2 && !strcmp(argv[2], "--remove")) {
+        execlp("pkexec", "pkexec", QFileInfo("/proc/self/exe").canonicalFilePath().toLocal8Bit().constData(), "bridge-remove", nullptr);
+        perror("pkexec");
+        return 1;
+    }
     if (command != "open" || qEnvironmentVariableIsSet("LINUXDISKINFO_SNAPSHOT"))
         qputenv("QT_QPA_PLATFORM", "offscreen");
 
