@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.5 — 2026-12-11
+
+- **NVMe drives in USB enclosures now show up like internal drives:** real model, health, temperature and all S.M.A.R.T. data as soon as the app opens or the enclosure is plugged in.
+  - The password is asked for only once, at the first **Read S.M.A.R.T.**, not in every session. That sets up a root-owned helper that can only send the read-only Identify and SMART log commands, and a polkit rule for exactly that helper.
+  - Undo: `linuxdiskinfo usb-access --remove`.
+- **Updates:** a release that has no build for your system yet is no longer offered without an Install button.
+
 ## 0.2.4 — 2026-12-11
 
 - **NVMe drives in USB enclosures** now show their full S.M.A.R.T. data, model, serial number and firmware, like in CrystalDiskInfo:

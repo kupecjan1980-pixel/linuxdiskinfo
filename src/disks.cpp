@@ -49,6 +49,15 @@ DiskMonitor::DiskMonitor(QObject *parent) : QObject(parent) {
     read();
 }
 
+DiskMonitor::~DiskMonitor() {
+    if (!m_helper)
+        return;
+    // Its input closing ends the helper.
+    m_helper->disconnect(this);
+    m_helper->closeWriteChannel();
+    m_helper->waitForFinished(1000);
+}
+
 void DiskMonitor::setCurrent(int index) {
     if (m_disks.isEmpty())
         index = 0;
@@ -63,10 +72,14 @@ void DiskMonitor::setCurrent(int index) {
 void DiskMonitor::readBridges() {
     if (m_bridgeDevices.isEmpty())
         return;
+    m_bridgeError.clear();
+    m_bridgeBusy = true;
     if (!m_helper) {
         m_helper = new QProcess(this);
         m_helper->setProgram("pkexec");
-        m_helper->setArguments({QCoreApplication::applicationFilePath(), "bridge-helper"});
+        const bool ready = UsbBridge::isSetUp() && !m_helperFailed;
+        m_helper->setArguments(ready ? QStringList{UsbBridge::HelperPath, "bridge-helper"}
+                                     : QStringList{QCoreApplication::applicationFilePath(), "bridge-setup"});
         connect(m_helper, &QProcess::readyReadStandardOutput, this, &DiskMonitor::helperOutput);
         connect(m_helper, &QProcess::finished, this, [this](int code) {
             // pkexec exits 126 when the password dialog is dismissed and
@@ -75,6 +88,7 @@ void DiskMonitor::readBridges() {
                           : code == 127 ? tr("No password dialog could be shown (is a polkit agent running?).")
                           : tr("The helper stopped (exit code %1).").arg(code);
             m_bridgeBusy = false;
+            m_helperFailed = true;   // (not started by itself again; the button sets it up anew)
             m_helperPending = 0;
             m_helper->deleteLater();
             m_helper = nullptr;
@@ -82,6 +96,9 @@ void DiskMonitor::readBridges() {
         });
         connect(m_helper, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
             if (e == QProcess::FailedToStart) {
+                m_helperFailed = true;
+                m_helper->deleteLater();
+                m_helper = nullptr;
                 m_bridgeError = tr("pkexec is not installed, so administrator access cannot be asked for.");
                 m_bridgeBusy = false;
                 emit changed();
@@ -89,8 +106,6 @@ void DiskMonitor::readBridges() {
         });
         m_helper->start();
     }
-    m_bridgeError.clear();
-    m_bridgeBusy = true;
     emit changed();
     askHelper();
 }
@@ -116,6 +131,7 @@ void DiskMonitor::helperOutput() {
             m_bridgeError = tr("%1: %2").arg(device, answer.value("error").toString(tr("the drive's answer could not be read")));
         if (m_helperPending > 0 && --m_helperPending == 0) {
             m_bridgeBusy = false;
+            m_helperFailed = false;
             read();
         }
     }
@@ -632,6 +648,12 @@ void DiskMonitor::read() {
         return a.value("sortKey").toString() < b.value("sortKey").toString();
     });
 
+    // An enclosure plugged in while the helper runs is read right away; one
+    // that went takes its data along (another drive may get its name).
+    const bool appeared = std::any_of(bridgeDevices.cbegin(), bridgeDevices.cend(), [this](const QString &device) {
+        return !m_bridgeDevices.contains(device) && !m_bridgeData.contains(device);
+    });
+    m_bridgeData.removeIf([&](const std::pair<const QString &, QVariantMap &> &i) { return !bridgeDevices.contains(i.first); });
     m_bridgeDevices = bridgeDevices;
     m_disks.clear();
     for (const auto &d : found)
@@ -642,4 +664,6 @@ void DiskMonitor::read() {
         m_current = 0;
     emit changed();
     emit currentChanged();
+    if (appeared && !m_helperFailed && (m_helper || UsbBridge::isSetUp()))
+        readBridges();
 }

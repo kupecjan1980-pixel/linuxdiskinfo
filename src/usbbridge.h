@@ -10,7 +10,8 @@
 // commands; these read the drive's Identify data and S.M.A.R.T. log through
 // it, the way CrystalDiskInfo and smartctl (-d sntjmicron, sntasmedia,
 // sntrealtek) do. Sending SCSI commands needs root, so the window runs this
-// in a small helper started through pkexec.
+// in a small helper started through pkexec; after the first time (setup())
+// without asking for the password again.
 namespace UsbBridge {
 
 enum class Chip { None, JMicron, ASMedia, Realtek };
@@ -47,5 +48,18 @@ QVariantMap parse(const QByteArray &identify, const QByteArray &smart);
 // two pages in base64. It only ever sends the fixed read commands above,
 // and only to whole USB disks behind a known bridge.
 int helper();
+
+// `linuxdiskinfo bridge-setup`, run as root once: puts a root-owned copy of
+// the program where only root can change it, with a polkit rule that lets the
+// person at this computer start exactly that copy's `bridge-helper` without a
+// password, then goes on as the helper. The user's own copy in ~/.local must
+// never get such a rule: anything running as the user could replace it.
+int setup();
+// `linuxdiskinfo bridge-remove`, run as root: takes both away again.
+int remove();
+
+extern const char *const HelperPath;
+// The root-owned copy is in place, so no password is needed.
+bool isSetUp();
 
 }

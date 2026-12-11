@@ -102,7 +102,7 @@
   "The most the drive's controller and the M.2 port can do. The port's maximum is what the processor or chipset side offers; the slot itself may be wired for fewer lanes.": "Nejvíc, co zvládne řadič disku a port M.2. Maximum portu je to, co nabízí procesor nebo čipset; samotný slot může mít zapojeno méně linek.",
   "Chip": "Čip",
   "The controller's processor cores and clock, who made the chip and at what process, and how many NAND channels it drives in parallel. From the TechPowerUp SSD database.": "Procesorová jádra řadiče a jejich takt, kdo čip vyrobil a jakým procesem, a kolika kanály paralelně obsluhuje NAND. Podle databáze SSD TechPowerUp.",
-  "This NVMe drive sits behind a %1 USB bridge. Reading its S.M.A.R.T. data needs administrator rights; you will be asked for your password once per session.": "Tento NVMe disk je připojen přes USB převodník %1. Čtení jeho S.M.A.R.T. údajů vyžaduje práva správce; heslo se zadává jednou za relaci.",
+  "This NVMe drive sits behind a %1 USB bridge. Reading its S.M.A.R.T. data needs administrator rights: enter your password once, and from then on it is read by itself, like an internal drive.": "Tento NVMe disk je připojen přes USB převodník %1. Čtení jeho S.M.A.R.T. údajů vyžaduje práva správce: zadejte heslo jednou a od té chvíle se načítají samy, jako u interního disku.",
   "Reading…": "Čtu…",
   "Read S.M.A.R.T.": "Načíst S.M.A.R.T.",
   "Administrator access was not granted.": "Přístup správce nebyl povolen.",

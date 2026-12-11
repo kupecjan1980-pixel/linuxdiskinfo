@@ -36,10 +36,12 @@ public:
     Q_INVOKABLE void refresh(bool smartUpdate = false);
     Q_INVOKABLE void next();
     Q_INVOKABLE void previous();
+    ~DiskMonitor() override;
     // Reads NVMe drives in USB enclosures through their bridge chip. That
-    // needs root, so the first call starts a helper through pkexec (one
-    // password prompt); it then stays for the session and every refresh
-    // reads those drives again.
+    // needs root, so a helper is started through pkexec. The first time ever
+    // asks for the password and sets it up (UsbBridge::setup); from then on
+    // it is started without asking, as soon as such a drive is there. It
+    // stays for the session and every refresh reads those drives again.
     Q_INVOKABLE void readBridges();
 
 signals:
@@ -57,6 +59,7 @@ private:
     QProcess *m_helper = nullptr;
     QString m_bridgeError;
     bool m_bridgeBusy = false;
+    bool m_helperFailed = false;   // the set-up helper didn't start: ask again
     int m_helperPending = 0;
 
     QVariantList m_disks;
