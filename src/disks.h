@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QHash>
 #include <QObject>
+#include <QProcess>
 #include <QTimer>
 #include <QVariantList>
 
@@ -14,6 +16,9 @@ class DiskMonitor : public QObject {
     Q_PROPERTY(int current READ current WRITE setCurrent NOTIFY currentChanged)
     Q_PROPERTY(QString error READ error NOTIFY changed)
     Q_PROPERTY(QString updated READ updated NOTIFY changed)
+    // Why reading drives behind a USB bridge failed, if it did.
+    Q_PROPERTY(QString bridgeError READ bridgeError NOTIFY changed)
+    Q_PROPERTY(bool bridgeBusy READ bridgeBusy NOTIFY changed)
 
 public:
     explicit DiskMonitor(QObject *parent = nullptr);
@@ -22,6 +27,8 @@ public:
     QString error() const { return m_error; }
     QString updated() const { return m_updated; }
     int current() const { return m_current; }
+    QString bridgeError() const { return m_bridgeError; }
+    bool bridgeBusy() const { return m_bridgeBusy; }
     void setCurrent(int index);
 
     // Rereads everything udisks has cached. With smartUpdate the drives are
@@ -29,6 +36,11 @@ public:
     Q_INVOKABLE void refresh(bool smartUpdate = false);
     Q_INVOKABLE void next();
     Q_INVOKABLE void previous();
+    // Reads NVMe drives in USB enclosures through their bridge chip. That
+    // needs root, so the first call starts a helper through pkexec (one
+    // password prompt); it then stays for the session and every refresh
+    // reads those drives again.
+    Q_INVOKABLE void readBridges();
 
 signals:
     void changed();
@@ -36,6 +48,16 @@ signals:
 
 private:
     void read();
+    void askHelper();
+    void helperOutput();
+
+    // Bridged drives: device -> parsed Identify + S.M.A.R.T. data.
+    QHash<QString, QVariantMap> m_bridgeData;
+    QStringList m_bridgeDevices;
+    QProcess *m_helper = nullptr;
+    QString m_bridgeError;
+    bool m_bridgeBusy = false;
+    int m_helperPending = 0;
 
     QVariantList m_disks;
     QString m_error;

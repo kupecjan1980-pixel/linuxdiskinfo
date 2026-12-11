@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4 — 2026-12-11
+
+- **NVMe drives in USB enclosures** now show their full S.M.A.R.T. data, model, serial number and firmware, like in CrystalDiskInfo:
+  - udisks only sees such a drive as a USB disk, so the app talks to the bridge chip directly: JMicron JMS583 (tested), ASMedia ASM2362/ASM2364 and Realtek RTL9210/RTL9220;
+  - this needs administrator rights, so a banner offers **Read S.M.A.R.T.**, which asks for your password once per session through pkexec; a small helper then only sends the read-only Identify and SMART log commands;
+  - from the command line: `linuxdiskinfo list --usb`.
+- **Link row for USB enclosures:** the USB speed, UASP or BOT, the bridge chip, and a hint when a 10 Gb/s enclosure runs at USB 2 speed (cable or port).
 ## 0.2.3 — 2026-12-10
 
 - **New Chip row** for SSDs, from the TechPowerUp SSD database:

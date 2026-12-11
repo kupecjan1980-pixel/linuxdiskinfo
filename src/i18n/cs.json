@@ -101,5 +101,15 @@
   "Lanes and speed the link runs at now, read from the kernel, and the bandwidth they give.": "Linky a rychlost, na kterých spojení právě běží (podle jádra), a propustnost, kterou dávají.",
   "The most the drive's controller and the M.2 port can do. The port's maximum is what the processor or chipset side offers; the slot itself may be wired for fewer lanes.": "Nejvíc, co zvládne řadič disku a port M.2. Maximum portu je to, co nabízí procesor nebo čipset; samotný slot může mít zapojeno méně linek.",
   "Chip": "Čip",
-  "The controller's processor cores and clock, who made the chip and at what process, and how many NAND channels it drives in parallel. From the TechPowerUp SSD database.": "Procesorová jádra řadiče a jejich takt, kdo čip vyrobil a jakým procesem, a kolika kanály paralelně obsluhuje NAND. Podle databáze SSD TechPowerUp."
+  "The controller's processor cores and clock, who made the chip and at what process, and how many NAND channels it drives in parallel. From the TechPowerUp SSD database.": "Procesorová jádra řadiče a jejich takt, kdo čip vyrobil a jakým procesem, a kolika kanály paralelně obsluhuje NAND. Podle databáze SSD TechPowerUp.",
+  "This NVMe drive sits behind a %1 USB bridge. Reading its S.M.A.R.T. data needs administrator rights; you will be asked for your password once per session.": "Tento NVMe disk je připojen přes USB převodník %1. Čtení jeho S.M.A.R.T. údajů vyžaduje práva správce; heslo se zadává jednou za relaci.",
+  "Reading…": "Čtu…",
+  "Read S.M.A.R.T.": "Načíst S.M.A.R.T.",
+  "Administrator access was not granted.": "Přístup správce nebyl povolen.",
+  "No password dialog could be shown (is a polkit agent running?).": "Nepodařilo se zobrazit dialog pro heslo (běží agent polkitu?).",
+  "The helper stopped (exit code %1).": "Pomocný proces skončil (kód %1).",
+  "pkexec is not installed, so administrator access cannot be asked for.": "pkexec není nainstalován, proto nelze požádat o přístup správce.",
+  "%1: %2": "%1: %2",
+  "the drive's answer could not be read": "odpověď disku nelze přečíst",
+  " · the bridge can do %1 Gb/s: try another cable or a USB 3 port": " · převodník zvládne %1 Gb/s: zkuste jiný kabel nebo port USB 3"
 }

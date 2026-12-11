@@ -19,14 +19,16 @@
 #include "theme.h"
 #include "translator.h"
 #include "updater.h"
+#include "usbbridge.h"
 
-static const char *Version = "0.2.3";
+static const char *Version = "0.2.4";
 
 static int usage(QTextStream &out) {
     out << "LinuxDiskInfo Anime Edition " << Version << "\n\n"
         << "  linuxdiskinfo [open] [--disk N] [--themes] [--about]\n"
         << "                                     open the window (on drive N, or the theme picker)\n"
-        << "  linuxdiskinfo list [--json]        print every drive's health\n"
+        << "  linuxdiskinfo list [--json] [--usb]  print every drive's health; --usb also reads NVMe\n"
+        << "                                     drives in USB enclosures (asks for the password via pkexec)\n"
         << "  linuxdiskinfo themes [--json]      list installed themes\n"
         << "  linuxdiskinfo themes download <Shizuku|KureiKei|Aoi>\n"
         << "  linuxdiskinfo themes import <zip or folder>\n"
@@ -35,9 +37,16 @@ static int usage(QTextStream &out) {
     return 0;
 }
 
-static int list(bool json) {
+static int list(QGuiApplication &app, bool json, bool usb) {
     DiskMonitor monitor;
     QTextStream out(stdout);
+    if (usb) {
+        monitor.readBridges();
+        while (monitor.bridgeBusy())
+            app.processEvents(QEventLoop::WaitForMoreEvents);
+        if (!monitor.bridgeError().isEmpty())
+            QTextStream(stderr) << monitor.bridgeError() << "\n";
+    }
     if (!monitor.error().isEmpty() && monitor.disks().isEmpty()) {
         QTextStream(stderr) << monitor.error() << "\n";
         return 1;
@@ -142,6 +151,10 @@ int main(int argc, char *argv[]) {
     }
     else if (command.startsWith('-'))
         command = "open";
+    // Runs as root through pkexec for drives in USB enclosures; it needs
+    // no display and none of the rest of the app.
+    if (command == "bridge-helper")
+        return UsbBridge::helper();
     if (command != "open" || qEnvironmentVariableIsSet("LINUXDISKINFO_SNAPSHOT"))
         qputenv("QT_QPA_PLATFORM", "offscreen");
 
@@ -156,7 +169,7 @@ int main(int argc, char *argv[]) {
 
     const QStringList args = app.arguments();
     if (command == "list")
-        return list(args.contains("--json"));
+        return list(app, args.contains("--json"), args.contains("--usb"));
     if (command == "themes")
         return themes(app, args);
     if (command == "update")

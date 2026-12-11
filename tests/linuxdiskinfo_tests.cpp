@@ -10,6 +10,7 @@
 #include "theme.h"
 #include "translator.h"
 #include "updater.h"
+#include "usbbridge.h"
 
 using Health::AtaAttribute;
 
@@ -17,6 +18,43 @@ class LinuxDiskInfoTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void usbBridgePagesParse() {
+        // Identify Controller and SMART log as a JMicron bridge returns them.
+        QByteArray id(4096, '\0'), smart(512, '\0');
+        auto put = [](QByteArray &b, int at, const QByteArray &text, int width) {
+            b.replace(at, width, text.leftJustified(width, ' '));
+        };
+        auto le = [](QByteArray &b, int at, quint64 v, int bytes) {
+            for (int i = 0; i < bytes; ++i) b[at + i] = char(v >> (8 * i));
+        };
+        put(id, 4, "SERIAL0001", 20);
+        put(id, 24, "Example NVMe 1TB", 40);
+        put(id, 64, "FW01", 8);
+        le(id, 80, 0x10400, 4);          // NVMe 1.4
+        le(id, 266, 343, 2);             // warning 70 °C
+        le(id, 520, 0x4, 2);             // Dataset Management = TRIM
+        id[525] = 1;                     // volatile write cache
+        smart[0] = 0x2;                  // temperature warning
+        le(smart, 1, 304, 2);            // 31 °C
+        smart[3] = 100; smart[4] = 5; smart[5] = 8;
+        le(smart, 48, 1000, 8);          // 1000 data units written
+        le(smart, 128, 4242, 8);         // power-on hours
+        const QVariantMap m = UsbBridge::parse(id, smart);
+        QCOMPARE(m.value("model").toString(), QString("Example NVMe 1TB"));
+        QCOMPARE(m.value("serial").toString(), QString("SERIAL0001"));
+        QCOMPARE(m.value("firmware").toString(), QString("FW01"));
+        QCOMPARE(m.value("nvmeRevision").toString(), QString("1.4"));
+        QCOMPARE(m.value("temperature").toInt(), 304);
+        QCOMPARE(m.value("percent_used").toInt(), 8);
+        QCOMPARE(m.value("total_data_written").toULongLong(), 512000000ull);
+        QCOMPARE(m.value("powerOnHours").toULongLong(), 4242ull);
+        QCOMPARE(m.value("warnings").toStringList(), QStringList{"temperature"});
+        QVERIFY(m.value("trim").toBool() && m.value("writeCache").toBool());
+        // A bridge that answered with zeros is not a drive.
+        QVERIFY(UsbBridge::parse(QByteArray(4096, '\0'), smart).isEmpty());
+        QVERIFY(UsbBridge::parse(id, QByteArray(100, '\0')).isEmpty());
+    }
+
     void controllerChip() {
         QCOMPARE(Hardware::chipText("InnoGrit IG5216 (Shasta+)"),
                  QString("2× Cortex-R5 525 MHz · TSMC 28 nm · 4 channels %1 MT/s").arg(QLocale().toString(1066)));

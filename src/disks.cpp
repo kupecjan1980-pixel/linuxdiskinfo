@@ -2,6 +2,12 @@
 
 #include "hardware.h"
 #include "health.h"
+#include "usbbridge.h"
+
+#include <QCoreApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <unistd.h>
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -54,10 +60,72 @@ void DiskMonitor::setCurrent(int index) {
     emit currentChanged();
 }
 
+void DiskMonitor::readBridges() {
+    if (m_bridgeDevices.isEmpty())
+        return;
+    if (!m_helper) {
+        m_helper = new QProcess(this);
+        m_helper->setProgram("pkexec");
+        m_helper->setArguments({QCoreApplication::applicationFilePath(), "bridge-helper"});
+        connect(m_helper, &QProcess::readyReadStandardOutput, this, &DiskMonitor::helperOutput);
+        connect(m_helper, &QProcess::finished, this, [this](int code) {
+            // pkexec exits 126 when the password dialog is dismissed and
+            // 127 when no polkit agent could ask.
+            m_bridgeError = code == 126 ? tr("Administrator access was not granted.")
+                          : code == 127 ? tr("No password dialog could be shown (is a polkit agent running?).")
+                          : tr("The helper stopped (exit code %1).").arg(code);
+            m_bridgeBusy = false;
+            m_helperPending = 0;
+            m_helper->deleteLater();
+            m_helper = nullptr;
+            emit changed();
+        });
+        connect(m_helper, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
+            if (e == QProcess::FailedToStart) {
+                m_bridgeError = tr("pkexec is not installed, so administrator access cannot be asked for.");
+                m_bridgeBusy = false;
+                emit changed();
+            }
+        });
+        m_helper->start();
+    }
+    m_bridgeError.clear();
+    m_bridgeBusy = true;
+    emit changed();
+    askHelper();
+}
+
+void DiskMonitor::askHelper() {
+    if (!m_helper || m_helperPending > 0)
+        return;
+    for (const auto &device : std::as_const(m_bridgeDevices)) {
+        m_helper->write(QFile::encodeName(device) + "\n");
+        ++m_helperPending;
+    }
+}
+
+void DiskMonitor::helperOutput() {
+    while (m_helper && m_helper->canReadLine()) {
+        const auto answer = QJsonDocument::fromJson(m_helper->readLine()).object();
+        const QString device = answer.value("device").toString();
+        const QVariantMap data = UsbBridge::parse(QByteArray::fromBase64(answer.value("identify").toString().toLatin1()),
+                                                  QByteArray::fromBase64(answer.value("smart").toString().toLatin1()));
+        if (!data.isEmpty())
+            m_bridgeData.insert(device, data);
+        else
+            m_bridgeError = tr("%1: %2").arg(device, answer.value("error").toString(tr("the drive's answer could not be read")));
+        if (m_helperPending > 0 && --m_helperPending == 0) {
+            m_bridgeBusy = false;
+            read();
+        }
+    }
+}
+
 void DiskMonitor::next() { setCurrent(m_current + 1); }
 void DiskMonitor::previous() { setCurrent(m_current - 1); }
 
 void DiskMonitor::refresh(bool smartUpdate) {
+    askHelper();   // drives behind a USB bridge, once the helper runs
     if (!smartUpdate || m_pending > 0) {
         if (m_pending == 0)
             read();
@@ -71,7 +139,8 @@ void DiskMonitor::refresh(bool smartUpdate) {
     for (const auto &d : std::as_const(m_disks)) {
         const auto map = d.toMap();
         const QString kind = map.value("kind").toString();
-        if (kind == "none")
+        // Drives behind a USB bridge are read by the helper, not udisks.
+        if (kind == "none" || map.contains("bridge"))
             continue;
         auto message = QDBusMessage::createMethodCall(Service, map.value("path").toString(),
                                                       kind == "nvme" ? NvmeIface : AtaIface, "SmartUpdate");
@@ -329,6 +398,7 @@ void DiskMonitor::read() {
     }
 
     QList<QVariantMap> found;
+    QStringList bridgeDevices;
     for (auto it = objects.begin(); it != objects.end(); ++it) {
         const auto drive = it.value().value(DriveIface);
         if (drive.isEmpty())
@@ -349,16 +419,54 @@ void DiskMonitor::read() {
         const QString bus = drive.value("ConnectionBus").toString();
         const bool isNvme = it.value().contains(NvmeIface);
         const bool isAta = it.value().contains(AtaIface);
-        const Health::Kind kind = isNvme ? Health::Kind::Nvme : rotation != 0 ? Health::Kind::Hdd : Health::Kind::Ssd;
+        QString modelName = drive.value("Model").toString(), revision = drive.value("Revision").toString();
+        QString serial = drive.value("Serial").toString(), vendor = drive.value("Vendor").toString();
+
+        // An NVMe drive in a USB enclosure: udisks sees only a SCSI disk, so
+        // its data comes through the bridge chip (see usbbridge.h).
+        UsbBridge::Info bridge;
+        QVariantMap bridged;
+        if (!isNvme && !isAta && bus == "usb") {
+            bridge = UsbBridge::detect(sysBlock);
+            if (bridge.chip != UsbBridge::Chip::None) {
+                bridgeDevices << device;
+                bridged = m_bridgeData.value(device);
+                // Run as root (or by a member of the disk group) there is
+                // no need for the helper.
+                if (bridged.isEmpty() && !m_helper && access(QFile::encodeName(device).constData(), R_OK) == 0) {
+                    const auto raw = UsbBridge::read(device, bridge.chip);
+                    bridged = UsbBridge::parse(raw.identify, raw.smart);
+                    if (!bridged.isEmpty())
+                        m_bridgeData.insert(device, bridged);
+                }
+                d["bridge"] = bridge.name;
+                d["bridgeNeedsAccess"] = bridged.isEmpty();
+                if (!bridged.isEmpty()) {
+                    modelName = bridged.value("model").toString();
+                    serial = bridged.value("serial").toString();
+                    revision = bridged.value("firmware").toString();
+                    vendor.clear();
+                }
+            }
+        }
+        if (bridge.chip != UsbBridge::Chip::None) {
+            QString link = QString("%1 · %2 bridge").arg(bridge.usb, bridge.name);
+            // A 10 Gb/s enclosure on a USB 2 port or cable crawls.
+            if (bridge.maxMbps > 0 && bridge.mbps > 0 && bridge.mbps < 5000)
+                link += tr(" · the bridge can do %1 Gb/s: try another cable or a USB 3 port").arg(bridge.maxMbps / 1000);
+            d["link"] = link;
+        }
+        const bool nvmeData = isNvme || !bridged.isEmpty();
+        const Health::Kind kind = nvmeData ? Health::Kind::Nvme : rotation != 0 ? Health::Kind::Hdd : Health::Kind::Ssd;
 
         QStringList mp = usefulMounts(mounts.value(path));
         mp.removeDuplicates();
         std::sort(mp.begin(), mp.end(), [](const QString &a, const QString &b) { return a.size() < b.size(); });
 
         d["path"] = path;
-        d["model"] = QString(drive.value("Vendor").toString() + ' ' + drive.value("Model").toString()).trimmed();
-        d["serial"] = drive.value("Serial").toString();
-        d["firmware"] = drive.value("Revision").toString();
+        d["model"] = QString(vendor + ' ' + modelName).trimmed();
+        d["serial"] = serial;
+        d["firmware"] = revision;
         d["size"] = Health::capacityText(size);
         d["device"] = device;
         d["mounts"] = mp;
@@ -368,7 +476,7 @@ void DiskMonitor::read() {
         d["shortMount"] = !mp.isEmpty() && mp.first().size() <= 8 ? mp.first() : QFileInfo(device).fileName();
         d["rotation"] = rotation == 0 ? QStringLiteral("---- (SSD)")
                       : rotation < 0  ? tr("Unknown") : QString("%1 RPM").arg(rotation);
-        d["kind"] = isNvme ? "nvme" : isAta ? "ata" : "none";
+        d["kind"] = nvmeData ? "nvme" : isAta ? "ata" : "none";
         d["removable"] = drive.value("Removable").toBool();
 
         QStringList features;
@@ -380,7 +488,12 @@ void DiskMonitor::read() {
                 hostReads = "----", hostWrites = "----";
         QVariantList table;
 
-        if (isNvme) {
+        if (nvmeData) {
+          QVariantMap a;
+          QStringList warnings;
+          int kelvin = 0;
+          quint64 hours = 0;
+          if (isNvme) {
             const auto nvme = it.value().value(NvmeIface);
             interface = "NVM Express";
             standard = "NVM Express " + nvme.value("NVMeRevision").toString();
@@ -395,20 +508,33 @@ void DiskMonitor::read() {
             if (hasTrim) features << "TRIM";
             if (readFile(sysBlock + "/queue/write_cache") == "write back") features << "VolatileWriteCache";
 
-            const QVariantMap a = nvmeAttributes(path);
-            const int k = nvme.value("SmartTemperature").toInt();
-            temperature = k > 0 ? k - 273 : -1;
+            a = nvmeAttributes(path);
+            warnings = nvme.value("SmartCriticalWarning").toStringList();
+            kelvin = nvme.value("SmartTemperature").toInt();
+            hours = nvme.value("SmartPowerOnHours").toULongLong();
+          } else {
+            a = bridged;
+            interface = "USB (NVM Express)";
+            standard = "NVM Express " + a.value("nvmeRevision").toString();
+            transfer = bridge.usb;
+            features << "S.M.A.R.T.";
+            if (a.value("trim").toBool()) features << "TRIM";
+            if (a.value("writeCache").toBool()) features << "VolatileWriteCache";
+            warnings = a.value("warnings").toStringList();
+            kelvin = a.value("temperature").toInt();
+            hours = a.value("powerOnHours").toULongLong();
+          }
+            temperature = kelvin > 0 ? kelvin - 273 : -1;
             if (!a.isEmpty()) {
                 const auto u = [&](const char *key) { return a.value(key).toULongLong(); };
                 warnTemp = u("wctemp") > 273 ? int(u("wctemp")) - 273 : 0;
                 critTemp = u("cctemp") > 273 ? int(u("cctemp")) - 273 : 0;
                 const int used = int(u("percent_used"));
                 life = qMax(0, 100 - used);
-                const QStringList warnings = nvme.value("SmartCriticalWarning").toStringList();
                 status = Health::nvmeStatus(warnings, int(u("avail_spare")), int(u("spare_thresh")), u("media_errors"), life);
                 hostReads = Health::totalText(double(u("total_data_read")));
                 hostWrites = Health::totalText(double(u("total_data_written")));
-                powerOnHours = QString("%1 h").arg(QLocale().toString(nvme.value("SmartPowerOnHours").toULongLong()));
+                powerOnHours = QString("%1 h").arg(QLocale().toString(hours));
                 powerOnCount = QLocale().toString(u("power_cycles"));
                 const QLocale l;
                 const QString warn = warnings.isEmpty() ? "good" : "bad";
@@ -423,7 +549,7 @@ void DiskMonitor::read() {
                       << row("07", "Data Units Written", {}, {}, {}, l.toString(u("total_data_written") / 512000), "good")
                       << row("0A", "Controller Busy Time", {}, {}, {}, l.toString(u("ctrl_busy_time")), "good")
                       << row("0B", "Power Cycles", {}, {}, {}, l.toString(u("power_cycles")), "good")
-                      << row("0C", "Power On Hours", {}, {}, {}, l.toString(nvme.value("SmartPowerOnHours").toULongLong()), "good")
+                      << row("0C", "Power On Hours", {}, {}, {}, l.toString(hours), "good")
                       << row("0D", "Unsafe Shutdowns", {}, {}, {}, l.toString(u("unsafe_shutdowns")), "good")
                       << row("0E", "Media and Data Integrity Errors", {}, {}, {}, l.toString(u("media_errors")),
                              u("media_errors") ? "caution" : "good")
@@ -471,18 +597,19 @@ void DiskMonitor::read() {
                              a.value, a.worst, a.threshold, Health::rawText(a), Health::attributeStatus(a));
             }
         } else {
-            interface = bus == "usb" ? "USB" : tr("Unknown");
+            interface = bus == "usb" ? (bridge.chip != UsbBridge::Chip::None ? "USB (NVM Express)" : "USB") : tr("Unknown");
+            if (bridge.chip != UsbBridge::Chip::None)
+                transfer = bridge.usb;
         }
 
-        auto hardware = Hardware::describe(drive.value("Model").toString(), drive.value("Revision").toString(),
-                                           sysBlock, isNvme, kind != Health::Kind::Hdd, size).toMap();
+        auto hardware = Hardware::describe(modelName, revision, sysBlock, isNvme, kind != Health::Kind::Hdd, size).toMap();
         // Everything a suggestion for the database needs, and nothing that
         // identifies the user's drive (no serial number).
         hardware["suggestUrl"] = QString("https://github.com/kupecjan1980-pixel/linuxdiskinfo/issues/new?title=%1&body=%2")
-            .arg(QString(QUrl::toPercentEncoding("Drive database: " + drive.value("Model").toString())),
+            .arg(QString(QUrl::toPercentEncoding("Drive database: " + modelName)),
                  QString(QUrl::toPercentEncoding(QString("Model: %1\nFirmware: %2\nCapacity: %3\nInterface: %4\nController: %5\n\n"
                                                          "What it is built from (controller, DRAM, NAND), with a source:\n")
-                     .arg(drive.value("Model").toString(), drive.value("Revision").toString(), Health::capacityText(size),
+                     .arg(modelName, revision, Health::capacityText(size),
                           interface, hardware.value("controller").toString()))));
         d["hardware"] = hardware;
         d["interface"] = interface;
@@ -505,6 +632,7 @@ void DiskMonitor::read() {
         return a.value("sortKey").toString() < b.value("sortKey").toString();
     });
 
+    m_bridgeDevices = bridgeDevices;
     m_disks.clear();
     for (const auto &d : found)
         m_disks << d;
