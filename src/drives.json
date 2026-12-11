@@ -1,5 +1,5 @@
 {
-  "version": 20261213,
+  "version": 20261214,
   "about": "What drives are built from, for the facts no interface reports. 'model' is a case-insensitive regular expression over the model string udisks reports (it may carry a brand prefix). 'dramSizes' maps nominal capacities in GB to the DRAM fitted; 'reported' lists fields taken from databases or listings rather than the maker or a teardown. NVMe controllers and DRAM-less drives are detected from the drive itself and override this file. Controller chips (cores, clock, foundry, flash channels) follow the TechPowerUp SSD database.",
   "drives": [
     {
@@ -447,6 +447,15 @@
       "nm": 12,
       "channels": 8,
       "mts": 2400
+    },
+    {
+      "match": "MAP1202",
+      "cores": 2,
+      "arch": "Cortex-R5",
+      "foundry": "TSMC",
+      "nm": 22,
+      "channels": 4,
+      "mts": 1600
     },
     {
       "match": "MAP1602",

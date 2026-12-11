@@ -12,6 +12,8 @@
 #include <cstring>
 #include <fcntl.h>
 #include <scsi/sg.h>
+#include <cstdlib>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -147,11 +149,35 @@ static bool realtek(int fd, const Admin &c, QByteArray &out, QString &error) {
     return sgio(fd, cdb, 16, SG_DXFER_FROM_DEV, out.data(), size, error);
 }
 
+// Enclosures put an idle drive to sleep (a JMS583 after about ten minutes),
+// and the pass-through commands do not wake it: they hang until the kernel
+// resets the enclosure, every time. An ordinary read does wake it; past the
+// page cache, or it would never reach the drive.
+static bool wake(const QString &device) {
+    const int fd = open(QFile::encodeName(device).constData(), O_RDONLY | O_DIRECT | O_CLOEXEC);
+    void *buffer = nullptr;
+    const bool ok = fd >= 0 && posix_memalign(&buffer, 4096, 4096) == 0 && pread(fd, buffer, 4096, 0) == 4096;
+    const int error = errno;
+    free(buffer);
+    if (fd >= 0)
+        close(fd);
+    errno = error;
+    return ok;
+}
+
 Raw read(const QString &device, Chip chip) {
     Raw raw;
     const int fd = open(QFile::encodeName(device).constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
         raw.error = QString::fromLocal8Bit(strerror(errno));
+        return raw;
+    }
+    // One program at a time: JMicron's three steps must not be mixed with
+    // another's.
+    flock(fd, LOCK_EX);
+    if (!wake(device)) {
+        raw.error = QString("the drive does not answer (%1)").arg(QString::fromLocal8Bit(strerror(errno)));
+        close(fd);
         return raw;
     }
     auto run = [&](const Admin &c, QByteArray &out) {
@@ -263,7 +289,9 @@ int helper() {
     return 0;
 }
 
-const char *const HelperPath = "/usr/local/libexec/linuxdiskinfo-bridge";
+const char *const HelperPath = "/usr/local/libexec/linuxdiskinfo-bridge2";
+// The helper of 0.2.5 to 0.2.7, which did not wake sleeping drives.
+static const char *const OldHelperPath = "/usr/local/libexec/linuxdiskinfo-bridge";
 static const char *const RulePath = "/etc/polkit-1/rules.d/49-linuxdiskinfo.rules";
 
 bool isSetUp() {
@@ -312,12 +340,14 @@ polkit.addRule(function(action, subject) {
     // The rule first: the app takes the program being there as "set up".
     if (program.isEmpty() || !install(rule, RulePath, 0644) || !install(program, HelperPath, 0755))
         fprintf(stderr, "linuxdiskinfo: could not set up %s: %s\n", HelperPath, strerror(errno));
+    else
+        unlink(OldHelperPath);
     return helper();   // (reading works this time either way)
 }
 
 int remove() {
     bool ok = true;
-    for (const char *path : {HelperPath, RulePath})
+    for (const char *path : {HelperPath, OldHelperPath, RulePath})
         ok = (unlink(path) == 0 || errno == ENOENT) && ok;
     return ok ? 0 : 1;
 }

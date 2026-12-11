@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QSet>
 #include <QObject>
 #include <QProcess>
 #include <QTimer>
@@ -50,12 +51,16 @@ signals:
 
 private:
     void read();
-    void askHelper();
+    void askHelper(bool wake);
     void helperOutput();
 
     // Bridged drives: device -> parsed Identify + S.M.A.R.T. data.
     QHash<QString, QVariantMap> m_bridgeData;
     QStringList m_bridgeDevices;
+    // Reads and writes the drive had done when it was last asked, and the
+    // drives that failed to answer: what the minute timer goes by.
+    QHash<QString, quint64> m_bridgeIos;
+    QSet<QString> m_bridgeFailed;
     QProcess *m_helper = nullptr;
     QString m_bridgeError;
     bool m_bridgeBusy = false;

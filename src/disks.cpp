@@ -107,13 +107,26 @@ void DiskMonitor::readBridges() {
         m_helper->start();
     }
     emit changed();
-    askHelper();
+    askHelper(true);
 }
 
-void DiskMonitor::askHelper() {
+// Reads and writes the disk has completed; pass-through commands don't count.
+static quint64 ioCount(const QString &device) {
+    QFile f("/sys/block/" + QFileInfo(device).fileName() + "/stat");
+    const auto n = f.open(QIODevice::ReadOnly) ? f.readAll().simplified().split(' ') : QList<QByteArray>{};
+    return n.size() > 4 ? n.at(0).toULongLong() + n.at(4).toULongLong() : 0;
+}
+
+// Asking wakes the drive. So the minute timer (wake = false) only asks one
+// that has been used since the last time, and leaves an idle one asleep with
+// its last numbers shown; one that did not answer is left alone, too, since
+// every such attempt ends with the kernel resetting the enclosure.
+void DiskMonitor::askHelper(bool wake) {
     if (!m_helper || m_helperPending > 0)
         return;
     for (const auto &device : std::as_const(m_bridgeDevices)) {
+        if (!wake && (m_bridgeFailed.contains(device) || ioCount(device) == m_bridgeIos.value(device)))
+            continue;
         m_helper->write(QFile::encodeName(device) + "\n");
         ++m_helperPending;
     }
@@ -125,10 +138,14 @@ void DiskMonitor::helperOutput() {
         const QString device = answer.value("device").toString();
         const QVariantMap data = UsbBridge::parse(QByteArray::fromBase64(answer.value("identify").toString().toLatin1()),
                                                   QByteArray::fromBase64(answer.value("smart").toString().toLatin1()));
-        if (!data.isEmpty())
+        m_bridgeIos.insert(device, ioCount(device));
+        if (!data.isEmpty()) {
             m_bridgeData.insert(device, data);
-        else
+            m_bridgeFailed.remove(device);
+        } else {
+            m_bridgeFailed.insert(device);
             m_bridgeError = tr("%1: %2").arg(device, answer.value("error").toString(tr("the drive's answer could not be read")));
+        }
         if (m_helperPending > 0 && --m_helperPending == 0) {
             m_bridgeBusy = false;
             m_helperFailed = false;
@@ -141,7 +158,7 @@ void DiskMonitor::next() { setCurrent(m_current + 1); }
 void DiskMonitor::previous() { setCurrent(m_current - 1); }
 
 void DiskMonitor::refresh(bool smartUpdate) {
-    askHelper();   // drives behind a USB bridge, once the helper runs
+    askHelper(smartUpdate);   // drives behind a USB bridge, once the helper runs
     if (!smartUpdate || m_pending > 0) {
         if (m_pending == 0)
             read();
@@ -656,6 +673,7 @@ void DiskMonitor::read() {
         return !m_bridgeDevices.contains(device) && !m_bridgeData.contains(device);
     });
     m_bridgeData.removeIf([&](const std::pair<const QString &, QVariantMap &> &i) { return !bridgeDevices.contains(i.first); });
+    m_bridgeFailed.removeIf([&](const QString &device) { return !bridgeDevices.contains(device); });
     m_bridgeDevices = bridgeDevices;
     m_disks.clear();
     for (const auto &d : found)
