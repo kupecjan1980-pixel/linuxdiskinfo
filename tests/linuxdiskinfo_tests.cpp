@@ -4,6 +4,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "flash.h"
 #include "hardware.h"
 #include "health.h"
 #include "skins.h"
@@ -18,6 +19,70 @@ class LinuxDiskInfoTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void flashSdCardInSlot() {
+        QTemporaryDir dir;
+        const QString block = dir.path() + "/mmcblk0";
+        QVERIFY(QDir().mkpath(block + "/device"));
+        QByteArray ssr(64, '\0');
+        ssr[0] = char(0x80); ssr[8] = 4; ssr[14] = 0x30; ssr[15] = 30; ssr[21] = 2;
+        write(block + "/device/type", "SD\n");
+        write(block + "/device/manfid", "0x000003\n");
+        write(block + "/device/name", "SN256\n");
+        write(block + "/device/date", "05/2024\n");
+        write(block + "/device/ssr", ssr.toHex());
+        write(block + "/device/scr", "0205848300000000\n");
+        write(block + "/ro", "0\n");
+        const auto i = Flash::describe(block, true, 256000000000ull);
+        QCOMPARE(i.type, Flash::Type::Sd);
+        QCOMPARE(i.model, QString("SanDisk SN256"));
+        QCOMPARE(i.features, QStringList({"Class 10", "UHS U3", "V30", "A2", "Removable"}));
+        QVERIFY(i.standard.endsWith("SDXC"));
+        QCOMPARE(i.health, QString("unknown"));
+        QVERIFY(std::any_of(i.rows.begin(), i.rows.end(), [](const Flash::Row &r) { return r.value == "05/2024"; }));
+        QVERIFY(std::any_of(i.rows.begin(), i.rows.end(), [](const Flash::Row &r) { return r.value == "30 MB/s"; }));
+        write(block + "/ro", "1\n");
+        QCOMPARE(Flash::describe(block, true, 256000000000ull).health, QString("caution"));
+    }
+    void flashSdVersions() {
+        QCOMPARE(Flash::sdVersion("0235800000000000"), QString("3.0"));
+        QCOMPARE(Flash::sdVersion("0235000000000000"), QString("2.0"));
+        QCOMPARE(Flash::sdVersion("0235844000000000"), QString("5.x"));
+        QCOMPARE(Flash::sdVersion("0235848000000000"), QString("6.x"));
+        QVERIFY(Flash::sdVersion("").isEmpty());
+        QVERIFY(Flash::sdClasses("00").isEmpty());
+    }
+    void flashEmmcWear() {
+        QCOMPARE(Flash::emmcStatus("0x01 0x02", "0x01"), QString("good"));
+        QCOMPARE(Flash::emmcStatus("0x01 0x0a", "0x01"), QString("caution"));
+        QCOMPARE(Flash::emmcStatus("0x01 0x01", "0x02"), QString("caution"));
+        QCOMPARE(Flash::emmcStatus("0x0b 0x01", "0x01"), QString("bad"));
+        QCOMPARE(Flash::emmcStatus("0x00 0x00", "0x00"), QString("unknown"));
+        QCOMPARE(Flash::emmcStatus("", ""), QString("unknown"));
+    }
+    void flashUsbStickAndReader() {
+        QTemporaryDir dir;
+        write(dir.path() + "/usb.ids", "0781  SanDisk Corp.\n\t5581  Ultra\n14cd  Super Top\n\t1212  microSD card reader (SY-T18)\n");
+        auto make = [&](const QString &name, const QByteArray &vid, const QByteArray &pid, const QByteArray &speed, const QByteArray &version) {
+            const QString usb = dir.path() + "/devices/usb1/" + name, block = dir.path() + "/block/" + name;
+            QDir().mkpath(usb + "/host0/0:0:0:0");
+            QDir().mkpath(block);
+            write(usb + "/idVendor", vid); write(usb + "/idProduct", pid); write(usb + "/speed", speed); write(usb + "/version", version);
+            QFile::link(usb + "/host0/0:0:0:0", block + "/device");
+            return block;
+        };
+        const QString ids = dir.path() + "/usb.ids";
+        const auto stick = Flash::describe(make("sdc", "0781", "5581", "5000", " 3.20"), true, 15401484288ull, ids);
+        QCOMPARE(stick.type, Flash::Type::UsbStick);
+        QCOMPARE(stick.model, QString("SanDisk Ultra"));
+        QCOMPARE(stick.standard, QString("USB 3.2"));
+        const auto reader = Flash::describe(make("sdb", "14cd", "1212", "480", " 2.00"), true, 64021856256ull, ids);
+        QCOMPARE(reader.type, Flash::Type::UsbReader);
+        QVERIFY(reader.model.contains("SDXC"));
+        QVERIFY(reader.link.contains("USB 2"));
+        // A fixed USB disk is not flash media.
+        QCOMPARE(Flash::describe(make("sdd", "0781", "5581", "5000", " 3.20"), false, 1000000000000ull, ids).type, Flash::Type::None);
+    }
+
     void usbBridgePagesParse() {
         // Identify Controller and SMART log as a JMicron bridge returns them.
         QByteArray id(4096, '\0'), smart(512, '\0');

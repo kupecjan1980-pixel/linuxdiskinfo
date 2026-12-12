@@ -6,6 +6,7 @@ TEMPLATE = app
 
 HEADERS += \
     src/disks.h \
+    src/flash.h \
     src/hardware.h \
     src/health.h \
     src/skins.h \
@@ -17,6 +18,7 @@ HEADERS += \
 SOURCES += \
     src/main.cpp \
     src/disks.cpp \
+    src/flash.cpp \
     src/hardware.cpp \
     src/health.cpp \
     src/skins.cpp \

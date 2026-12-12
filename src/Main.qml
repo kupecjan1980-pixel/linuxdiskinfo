@@ -299,6 +299,7 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     rows: win.disk ? win.disk.attributes : []
                     nvme: win.disk ? win.disk.kind === "nvme" : false
+                    flash: win.disk ? win.disk.kind === "flash" : false
                 }
 
                 RowLayout {

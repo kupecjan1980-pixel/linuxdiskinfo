@@ -24,6 +24,9 @@ struct Info {
     int mbps = 0;    // what the link runs at now
 };
 
+// "5000" (sysfs speed) -> "USB 3.2 Gen 1 (5 Gb/s)".
+QString speedText(const QString &mbps);
+
 // Looks up the USB device a /sys/block/sdX disk hangs off.
 Info detect(const QString &sysBlock);
 

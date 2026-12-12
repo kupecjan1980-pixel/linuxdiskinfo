@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.9 — 2026-12-12
+
+- **SD cards and USB flash drives** now show details instead of an almost empty page:
+  - **USB flash drives and card readers:** the real product name from the USB database, connection speed and whether the port or the device limits it, power draw, write protection, volumes with free space, and data read and written since plugged in.
+  - **Cards in a built-in slot:** maker, model, production date, speed classes (Class, UHS, V, A) with the guaranteed write speed, SD version and erase unit, read from the card. A USB card reader passes on only the capacity, and the app says so.
+  - **eMMC:** the same, plus wear and spare blocks, which give it a real health status.
+  - A card or stick that went read-only shows **Caution**. Wear is not reported by SD cards and USB sticks, so their health otherwise stays **Unknown**.
+- **Plugging a drive in or out shows up by itself**, without Refresh.
+
 ## 0.2.8 — 2026-12-11
 
 - **Fixed: drives in USB enclosures stopped showing S.M.A.R.T. data** after about ten minutes without use. The enclosure puts the drive to sleep, and the S.M.A.R.T. command does not wake it; the app now wakes it first.

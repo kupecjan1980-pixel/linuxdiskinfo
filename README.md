@@ -27,6 +27,10 @@ switchable skins instead of separate editions.
   it up (a root-owned copy in `/usr/local/libexec` and a polkit rule for it);
   after that these drives show up like internal ones. Undo with
   `linuxdiskinfo usb-access --remove`.
+- **SD cards, eMMC and USB flash drives:** product, connection speed, volumes
+  and write protection. Cards in a built-in slot also show maker, production
+  date and speed classes, and eMMC its wear. A USB card reader hides the
+  card's own data, and SD cards and USB sticks do not report wear.
 - **Themes switch live**, from a picture grid (`T`) or with `[` and `]`. The
   choice is remembered.
 - **The anime themes are fetched** from CrystalDiskInfo's official

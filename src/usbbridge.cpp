@@ -37,7 +37,7 @@ static Info chipFor(const QString &vid, const QString &pid) {
     return {};
 }
 
-static QString usbSpeed(const QString &mbps) {
+QString speedText(const QString &mbps) {
     const int m = mbps.toInt();
     if (m >= 20000) return "USB 3.2 Gen 2x2 (20 Gb/s)";
     if (m >= 10000) return "USB 3.2 Gen 2 (10 Gb/s)";
@@ -61,7 +61,7 @@ Info detect(const QString &sysBlock) {
         if (QFile::exists(dir + "/idVendor")) {
             Info info = chipFor(readFile(dir + "/idVendor"), readFile(dir + "/idProduct"));
             info.mbps = readFile(dir + "/speed").toInt();
-            info.usb = usbSpeed(readFile(dir + "/speed")) + (driver == "uas" ? " · UASP" : driver.isEmpty() ? "" : " · BOT");
+            info.usb = speedText(readFile(dir + "/speed")) + (driver == "uas" ? " · UASP" : driver.isEmpty() ? "" : " · BOT");
             return info;
         }
     }
