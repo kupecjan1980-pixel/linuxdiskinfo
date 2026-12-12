@@ -480,8 +480,12 @@ void DiskMonitor::read() {
         // its data comes through the bridge chip (see usbbridge.h).
         UsbBridge::Info bridge;
         QVariantMap bridged;
-        if (!isNvme && !isAta && bus == "usb") {
+        if (bus == "usb") {
+            // (an external SATA disk is under AtaIface and needs no bridge tricks, only its USB speed)
             bridge = UsbBridge::detect(sysBlock);
+            if (isNvme || isAta)
+                bridge.chip = UsbBridge::Chip::None;
+            d["usbSpeed"] = UsbBridge::shortSpeed(bridge.mbps);
             if (bridge.chip != UsbBridge::Chip::None) {
                 bridgeDevices << device;
                 bridged = m_bridgeData.value(device);
@@ -509,6 +513,8 @@ void DiskMonitor::read() {
             if (bridge.maxMbps > 0 && bridge.mbps > 0 && bridge.mbps < 5000)
                 link += tr(" · the bridge can do %1 Gb/s: try another cable or a USB 3 port").arg(bridge.maxMbps / 1000);
             d["link"] = link;
+        } else if (bridge.mbps > 0) {
+            d["link"] = UsbBridge::linkText(bridge);
         }
         Flash::Info flash;
         if (!isNvme && !isAta && bridge.chip == UsbBridge::Chip::None)
@@ -634,6 +640,8 @@ void DiskMonitor::read() {
                         spd.startsWith("6") ? "SATA III" : spd.startsWith("3") ? "SATA II" : "SATA I",
                         spd.startsWith("6") ? "600" : spd.startsWith("3") ? "300" : "150");
             }
+            if (transfer.isEmpty())
+                transfer = bridge.usb;   // an external disk: the USB link is what limits it
             if (ata.value("SmartSupported").toBool()) features << "S.M.A.R.T.";
             if (ata.value("ApmSupported").toBool()) features << "APM";
             if (ata.value("AamSupported").toBool()) features << "AAM";
@@ -684,8 +692,7 @@ void DiskMonitor::read() {
                 table << row(QString("%1").arg(i + 1, 2, 10, QChar('0')), rows.at(i).name, {}, {}, {}, rows.at(i).value, rows.at(i).status);
         } else {
             interface = bus == "usb" ? (bridge.chip != UsbBridge::Chip::None ? "USB (NVM Express)" : "USB") : tr("Unknown");
-            if (bridge.chip != UsbBridge::Chip::None)
-                transfer = bridge.usb;
+            transfer = bridge.usb;
         }
 
         const Hardware::Identity identity{bridged.value("vid").toInt(), bridged.value("ssvid").toInt(),

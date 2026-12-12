@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.10 — 2026-12-12
+
+- **USB connection speed for every USB drive:** next to the capacity, on the drive buttons' tooltips and in `linuxdiskinfo list`. Until now only sticks, card readers and NVMe enclosures had it; external hard disks and SATA SSDs get the Link row too, with a hint when a USB 3 drive runs at USB 2 speed.
+- **One-command install** on any distro with Qt 6.11 or newer, see the README.
+
 ## 0.2.9 — 2026-12-12
 
 - **SD cards and USB flash drives** now show details instead of an almost empty page:

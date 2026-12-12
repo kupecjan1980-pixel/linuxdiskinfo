@@ -185,12 +185,9 @@ static Info usb(const QString &sysBlock, const QString &start, quint64 bytes, co
     const double version = readFile(dir + "/version").toDouble();
     info.standard = version > 0 ? "USB " + QString::number(version, 'f', 1) : QString();
     info.transfer = UsbBridge::speedText(readFile(dir + "/speed"));
-    // What gets through in practice, after USB's own overhead.
-    const int usable = mbps >= 10000 ? 1000 : mbps >= 5000 ? 450 : mbps >= 480 ? 40 : mbps / 10;
-    info.link = tr("%1 · about %2 MB/s at most").arg(info.transfer).arg(usable);
-    // A USB 3 device says 2.10 when it had to fall back to USB 2.
-    if (mbps == 480)
-        info.link += version > 2.05 ? tr(" · may be faster in a USB 3 port") : isReader ? tr(" · the reader itself is USB 2") : tr(" · the drive itself is USB 2");
+    info.link = UsbBridge::linkText({UsbBridge::Chip::None, {}, info.transfer, 0, mbps, version});
+    if (mbps == 480 && version <= 2.05)
+        info.link += isReader ? tr(" · the reader itself is USB 2") : tr(" · the drive itself is USB 2");
 
     info.rows << Row{tr("Type"), kind, "good"};
     info.rows << Row{isReader ? tr("Card reader") : tr("USB database name"), known.second.isEmpty() ? tr("not listed") : QString("%1 %2").arg(known.first, known.second), "good"};

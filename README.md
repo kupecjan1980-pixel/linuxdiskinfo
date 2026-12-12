@@ -116,7 +116,14 @@ Any distro, for your user only (`~/.local`, no sudo):
 bin/install-user
 ```
 
-Any distro with Qt 6.11 or newer on x86_64: download the
+Any distro with Qt 6.11 or newer on x86_64, Bazzite included, in one command
+(for your user only, no sudo):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kupecjan1980-pixel/linuxdiskinfo/main/get.sh | bash
+```
+
+Or by hand: download the
 `linuxdiskinfo-x86_64-qt6.XX` file from the
 [latest release](https://github.com/kupecjan1980-pixel/linuxdiskinfo/releases/latest)
 that is not newer than your Qt, save it as `~/.local/bin/linuxdiskinfo` and
