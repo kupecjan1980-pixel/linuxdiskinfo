@@ -1,5 +1,6 @@
 #include "disks.h"
 
+#include "flash.h"
 #include "hardware.h"
 #include "health.h"
 #include "usbbridge.h"
@@ -23,6 +24,7 @@
 #include <QFileInfo>
 #include <QLocale>
 #include <QRegularExpression>
+#include <QStorageInfo>
 #include <QUrl>
 
 using InterfaceMap = QMap<QString, QVariantMap>;
@@ -46,6 +48,17 @@ DiskMonitor::DiskMonitor(QObject *parent) : QObject(parent) {
     m_timer.setInterval(60 * 1000);
     connect(&m_timer, &QTimer::timeout, this, [this] { refresh(false); });
     m_timer.start();
+    // Plugging in a stick or card, or mounting it, shows up by itself. One
+    // plug makes many signals, so wait until they settle.
+    m_hotplug.setSingleShot(true);
+    m_hotplug.setInterval(800);
+    connect(&m_hotplug, &QTimer::timeout, this, &DiskMonitor::read);
+    auto bus = QDBusConnection::systemBus();
+    for (const char *signal : {"InterfacesAdded", "InterfacesRemoved"})
+        bus.connect(Service, "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", signal, this, SLOT(hotplug()));
+    for (const char *iface : {DriveIface, FsIface})
+        bus.connect(Service, QString(), "org.freedesktop.DBus.Properties", "PropertiesChanged", QStringList{iface}, QString(),
+                    this, SLOT(hotplug()));
     read();
 }
 
@@ -173,7 +186,7 @@ void DiskMonitor::refresh(bool smartUpdate) {
         const auto map = d.toMap();
         const QString kind = map.value("kind").toString();
         // Drives behind a USB bridge are read by the helper, not udisks.
-        if (kind == "none" || map.contains("bridge"))
+        if (kind == "none" || kind == "flash" || map.contains("bridge"))
             continue;
         auto message = QDBusMessage::createMethodCall(Service, map.value("path").toString(),
                                                       kind == "nvme" ? NvmeIface : AtaIface, "SmartUpdate");
@@ -405,6 +418,7 @@ void DiskMonitor::read() {
     QHash<QString, QString> driveOfBlock, wholeDevice;
     QHash<QString, quint64> wholeSize;
     QHash<QString, QStringList> mounts;
+    QHash<QString, QVariantList> volumes;   // filesystems of each drive, for flash media
     for (auto it = objects.begin(); it != objects.end(); ++it) {
         const auto block = it.value().value(BlockIface);
         if (block.isEmpty())
@@ -412,7 +426,9 @@ void DiskMonitor::read() {
         const QString drive = block.value("Drive").value<QDBusObjectPath>().path();
         if (drive.size() > 1)
             driveOfBlock.insert(it.key().path(), drive);
-        if (drive.size() > 1 && !it.value().contains(PartIface)) {
+        // (an eMMC's boot and RPMB areas are whole devices of their own)
+        static const QRegularExpression emmcArea("mmcblk\\d+(boot\\d+|rpmb)$");
+        if (drive.size() > 1 && !it.value().contains(PartIface) && !emmcArea.match(deviceName(block.value("Device"))).hasMatch()) {
             wholeDevice.insert(drive, deviceName(block.value("Device")));
             wholeSize.insert(drive, block.value("Size").toULongLong());
         }
@@ -426,8 +442,13 @@ void DiskMonitor::read() {
             owner = objects.value(QDBusObjectPath(owner)).value(BlockIface).value("CryptoBackingDevice")
                         .value<QDBusObjectPath>().path();
         const QString drive = driveOfBlock.value(owner);
-        if (!drive.isEmpty())
-            mounts[drive] << mountPoints(it.value().value(FsIface).value("MountPoints"));
+        if (!drive.isEmpty()) {
+            const QStringList at = mountPoints(it.value().value(FsIface).value("MountPoints"));
+            mounts[drive] << at;
+            volumes[drive] << QVariantMap{{"device", deviceName(block.value("Device"))}, {"label", block.value("IdLabel")},
+                                          {"type", block.value("IdVersion").toString().startsWith("FAT") ? block.value("IdVersion") : block.value("IdType")},
+                                          {"size", block.value("Size")}, {"mount", at.value(0)}};
+        }
     }
 
     QList<QVariantMap> found;
@@ -489,6 +510,10 @@ void DiskMonitor::read() {
                 link += tr(" · the bridge can do %1 Gb/s: try another cable or a USB 3 port").arg(bridge.maxMbps / 1000);
             d["link"] = link;
         }
+        Flash::Info flash;
+        if (!isNvme && !isAta && bridge.chip == UsbBridge::Chip::None)
+            flash = Flash::describe(sysBlock, drive.value("Removable").toBool(), size);
+        const bool isFlash = flash.type != Flash::Type::None;
         const bool nvmeData = isNvme || !bridged.isEmpty();
         const Health::Kind kind = nvmeData ? Health::Kind::Nvme : rotation != 0 ? Health::Kind::Hdd : Health::Kind::Ssd;
 
@@ -497,7 +522,7 @@ void DiskMonitor::read() {
         std::sort(mp.begin(), mp.end(), [](const QString &a, const QString &b) { return a.size() < b.size(); });
 
         d["path"] = path;
-        d["model"] = QString(vendor + ' ' + modelName).trimmed();
+        d["model"] = isFlash && !flash.model.isEmpty() ? flash.model : QString(vendor + ' ' + modelName).trimmed();
         d["serial"] = serial;
         d["firmware"] = revision;
         d["size"] = Health::capacityText(size);
@@ -507,9 +532,12 @@ void DiskMonitor::read() {
         // The drive buttons have room for about eight characters: a short
         // mount point like / or /home, otherwise the device name.
         d["shortMount"] = !mp.isEmpty() && mp.first().size() <= 8 ? mp.first() : QFileInfo(device).fileName();
-        d["rotation"] = rotation == 0 ? QStringLiteral("---- (SSD)")
+        // A stick's mount point ends in its label, which says more than sdb.
+        if (isFlash && !mp.isEmpty() && !QFileInfo(mp.first()).fileName().isEmpty() && QFileInfo(mp.first()).fileName().size() <= 8)
+            d["shortMount"] = QFileInfo(mp.first()).fileName();
+        d["rotation"] = isFlash ? tr("---- (flash)") : rotation == 0 ? QStringLiteral("---- (SSD)")
                       : rotation < 0  ? tr("Unknown") : QString("%1 RPM").arg(rotation);
-        d["kind"] = nvmeData ? "nvme" : isAta ? "ata" : "none";
+        d["kind"] = nvmeData ? "nvme" : isAta ? "ata" : isFlash ? "flash" : "none";
         d["removable"] = drive.value("Removable").toBool();
 
         QStringList features;
@@ -629,6 +657,31 @@ void DiskMonitor::read() {
                 table << row(QString("%1").arg(a.id, 2, 16, QChar('0')).toUpper(), Health::attributeName(a.id, a.name),
                              a.value, a.worst, a.threshold, Health::rawText(a), Health::attributeStatus(a));
             }
+        } else if (isFlash) {
+            interface = flash.interface;
+            standard = flash.standard.isEmpty() ? standard : flash.standard;
+            transfer = flash.transfer;
+            features = flash.features;
+            status = flash.health;
+            if (!flash.link.isEmpty())
+                d["link"] = flash.link;
+            QList<Flash::Row> rows = flash.rows;
+            for (const auto &v : volumes.value(path)) {
+                const auto m = v.toMap();
+                const quint64 bytes = m.value("size").toULongLong();
+                QStringList text{m.value("type").toString(), bytes >= 1000000000 ? Health::capacityText(bytes) : QString("%1 MB").arg(bytes / 1000000)};
+                const QString at = m.value("mount").toString();
+                if (const QStorageInfo space(at); !at.isEmpty() && space.isValid() && space.bytesTotal() > 0)
+                    text << tr("%1 free (%2 % used)").arg(Health::capacityText(space.bytesAvailable()))
+                                .arg(qRound(100.0 * (space.bytesTotal() - space.bytesFree()) / space.bytesTotal()));
+                else if (at.isEmpty())
+                    text << tr("not mounted");
+                const QString label = m.value("label").toString(), name = QFileInfo(m.value("device").toString()).fileName();
+                rows << Flash::Row{tr("Volume %1").arg(label.isEmpty() ? name : label + " (" + name + ")"), text.join(" · "), "good"};
+            }
+            rows << Flash::activity(sysBlock);
+            for (int i = 0; i < rows.size(); ++i)
+                table << row(QString("%1").arg(i + 1, 2, 10, QChar('0')), rows.at(i).name, {}, {}, {}, rows.at(i).value, rows.at(i).status);
         } else {
             interface = bus == "usb" ? (bridge.chip != UsbBridge::Chip::None ? "USB (NVM Express)" : "USB") : tr("Unknown");
             if (bridge.chip != UsbBridge::Chip::None)
@@ -646,6 +699,8 @@ void DiskMonitor::read() {
                                                          "What it is built from (controller, DRAM, NAND), with a source:\n")
                      .arg(modelName, revision, Health::capacityText(size),
                           interface, hardware.value("controller").toString()))));
+        if (isFlash)
+            hardware = {{"known", true}, {"product", flash.product}, {"notes", flash.notes}};
         d["hardware"] = hardware;
         d["interface"] = interface;
         d["transfer"] = transfer.isEmpty() ? QStringLiteral("----") : transfer;

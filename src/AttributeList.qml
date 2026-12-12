@@ -8,6 +8,8 @@ Rectangle {
     id: list
     property var rows: []
     property bool nvme: false
+    // SD cards and USB flash drives: facts about them instead of S.M.A.R.T.
+    property bool flash: false
 
     color: win.c.listBg1
     opacity: win.anime ? 0.94 : 1
@@ -15,7 +17,10 @@ Rectangle {
     radius: Math.min(3, theme.radius)
     clip: true
 
-    readonly property var columns: nvme
+    readonly property var columns: flash
+        ? [{ key: "id", title: qsTr("ID"), width: 44 }, { key: "name", title: qsTr("Property"), width: -1 },
+           { key: "raw", title: qsTr("Value"), width: Math.round(width * 0.58) }]
+        : nvme
         ? [{ key: "id", title: qsTr("ID"), width: 44 }, { key: "name", title: qsTr("Attribute Name"), width: -1 },
            { key: "raw", title: qsTr("Raw Values"), width: 200 }]
         : [{ key: "id", title: qsTr("ID"), width: 44 }, { key: "name", title: qsTr("Attribute Name"), width: -1 },
@@ -105,6 +110,10 @@ Rectangle {
                             font.family: modelData.key === "name" ? Qt.application.font.family : "monospace"
                             color: win.c.listText1
                             elide: Text.ElideRight
+                            ToolTip.visible: truncated && cellHover.hovered
+                            ToolTip.text: text
+                            ToolTip.delay: 300
+                            HoverHandler { id: cellHover }
                         }
                     }
                 }

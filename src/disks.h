@@ -49,6 +49,10 @@ signals:
     void changed();
     void currentChanged();
 
+private slots:
+    // A drive, card or mount came or went.
+    void hotplug() { m_hotplug.start(); }
+
 private:
     void read();
     void askHelper(bool wake);
@@ -72,5 +76,6 @@ private:
     QString m_updated;
     int m_current = 0;
     QTimer m_timer;
+    QTimer m_hotplug;
     int m_pending = 0;
 };
