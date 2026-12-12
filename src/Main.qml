@@ -154,7 +154,7 @@ ApplicationWindow {
 
                 Label {
                     Layout.fillWidth: true
-                    text: win.disk ? win.disk.model + "  " + win.disk.size : monitor.error
+                    text: win.disk ? win.disk.model + "  " + win.disk.size + (win.disk.usbSpeed ? "  ·  USB " + win.disk.usbSpeed : "") : monitor.error
                     font.pixelSize: win.disk ? 22 : 14
                     font.bold: !!win.disk
                     color: c.labelText

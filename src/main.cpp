@@ -24,7 +24,7 @@
 #include <cstring>
 #include <unistd.h>
 
-static const char *Version = "0.2.9";
+static const char *Version = "0.2.10";
 
 static int usage(QTextStream &out) {
     out << "LinuxDiskInfo Anime Edition " << Version << "\n\n"
@@ -74,6 +74,7 @@ static int list(QGuiApplication &app, bool json, bool usb) {
             << (life >= 0 ? QString("%1 %").arg(life) : QString("-")).leftJustified(6)
             << (temp > 0 ? QString("%1 °C").arg(temp) : QString("-")).leftJustified(7)
             << d.value("model").toString() << "  " << d.value("size").toString()
+            << (d.value("usbSpeed").toString().isEmpty() ? QString() : "  USB " + d.value("usbSpeed").toString())
             << "  " << d.value("device").toString() << "  " << d.value("mountText").toString() << "\n";
         bad = bad || d.value("health") == "bad";
     }

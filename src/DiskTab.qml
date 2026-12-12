@@ -88,5 +88,5 @@ Item {
     }
     ToolTip.visible: mouse.containsMouse
     ToolTip.delay: 600
-    ToolTip.text: info.model + "\n" + info.device
+    ToolTip.text: info.model + "\n" + info.device + (info.usbSpeed ? "\nUSB " + info.usbSpeed : "")
 }

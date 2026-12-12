@@ -1,5 +1,6 @@
 #include "usbbridge.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -46,6 +47,22 @@ QString speedText(const QString &mbps) {
     return m > 0 ? QString("USB (%1 Mb/s)").arg(m) : QString("USB");
 }
 
+QString shortSpeed(int mbps) {
+    return mbps >= 1000 ? QString("%1 Gb/s").arg(mbps / 1000) : mbps > 0 ? QString("%1 Mb/s").arg(mbps) : QString();
+}
+
+QString linkText(const Info &info) {
+    if (info.mbps <= 0)
+        return info.usb;
+    // What gets through in practice, after USB's own overhead.
+    const int m = info.mbps, usable = m >= 20000 ? 2000 : m >= 10000 ? 1000 : m >= 5000 ? 450 : m >= 480 ? 40 : qMax(1, m / 12);
+    QString text = QCoreApplication::translate("UsbBridge", "%1 · about %2 MB/s at most").arg(info.usb).arg(usable);
+    // A USB 3 device says 2.10 when it had to fall back to USB 2.
+    if (m == 480 && info.version > 2.05)
+        text += QCoreApplication::translate("UsbBridge", " · may be faster in a USB 3 port");
+    return text;
+}
+
 Info detect(const QString &sysBlock) {
     // /sys/block/sdb/device resolves to …/usb2/2-1/2-1:1.0/host6/target6:0:0/6:0:0:0;
     // the interface (2-1:1.0) has the driver, its parent the IDs and speed.
@@ -61,6 +78,7 @@ Info detect(const QString &sysBlock) {
         if (QFile::exists(dir + "/idVendor")) {
             Info info = chipFor(readFile(dir + "/idVendor"), readFile(dir + "/idProduct"));
             info.mbps = readFile(dir + "/speed").toInt();
+            info.version = readFile(dir + "/version").trimmed().toDouble();
             info.usb = speedText(readFile(dir + "/speed")) + (driver == "uas" ? " · UASP" : driver.isEmpty() ? "" : " · BOT");
             return info;
         }

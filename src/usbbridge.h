@@ -22,10 +22,17 @@ struct Info {
     QString usb;     // "USB 3.2 Gen 2 (10 Gb/s) · UASP"
     int maxMbps = 0; // what the bridge chip can do, when known
     int mbps = 0;    // what the link runs at now
+    double version = 0; // USB version the device reports; above 2.0 at 480 Mb/s = it could go faster
 };
 
 // "5000" (sysfs speed) -> "USB 3.2 Gen 1 (5 Gb/s)".
 QString speedText(const QString &mbps);
+
+// 5000 -> "5 Gb/s", 480 -> "480 Mb/s".
+QString shortSpeed(int mbps);
+// "USB 3.2 Gen 1 (5 Gb/s) · about 450 MB/s at most", with a hint when a USB 3
+// device runs at USB 2 speed.
+QString linkText(const Info &info);
 
 // Looks up the USB device a /sys/block/sdX disk hangs off.
 Info detect(const QString &sysBlock);
