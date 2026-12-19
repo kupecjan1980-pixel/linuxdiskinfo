@@ -168,5 +168,16 @@
   "Read since plugged in": "Přečteno od připojení",
   "Written since plugged in": "Zapsáno od připojení",
   "%1, with an %2 card in it": "%1, v ní karta %2",
-  "Removable": "Vyměnitelný"
+  "Removable": "Vyměnitelný",
+  "%n lanes of %1": {
+    "one": "%n linka %1",
+    "few": "%n linky %1",
+    "other": "%n linek %1"
+  },
+  " · limited by the port": " · omezeno portem",
+  " · full speed": " · plná rychlost",
+  " · slower than both ends support": " · pomaleji, než zvládnou obě strany",
+  "drive: %1": "disk: %1",
+  "port: %1": "port: %1",
+  "processor or chipset port: up to %1 (the slot itself may have fewer)": "port procesoru nebo čipsetu: až %1 (samotný slot jich může mít méně)"
 }

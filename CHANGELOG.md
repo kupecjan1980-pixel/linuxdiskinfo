@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.11 — 2026-12-19
+
+- **PCIe port wording:** when the processor's or chipset's port offers more lanes than the drive uses (the DeskMini X600's M.2 port says x8 while the slot has 4), the Supported row now says "processor or chipset port: up to 8 lanes … (the slot itself may have fewer)" instead of a bare "port: 8 lanes", which read as if the slot had 8.
+- The Link and Supported rows are translated (Czech: "4 linky PCIe 4.0 · plná rychlost").
+
 ## 0.2.10 — 2026-12-12
 
 - **USB connection speed for every USB drive:** next to the capacity, on the drive buttons' tooltips and in `linuxdiskinfo list`. Until now only sticks, card readers and NVMe enclosures had it; external hard disks and SATA SSDs get the Link row too, with a hint when a USB 3 drive runs at USB 2 speed.

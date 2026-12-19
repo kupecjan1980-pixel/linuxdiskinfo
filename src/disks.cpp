@@ -277,9 +277,9 @@ static QPair<QString, QString> pcieLink(const QString &device) {
     const QString portSpeed = readFile(port + "max_link_speed"), portWidth = readFile(port + "max_link_width");
     if (nowSpeed.isEmpty())
         return {};
-    // "PCIe 3.0 x4" -> "4 lanes of PCIe 3.0".
+    // "PCIe 3.0 x4" -> "4 lanes of PCIe 3.0" (translated, with the language's plural of "lane").
     auto lanes = [](const QString &speed, const QString &width) {
-        return QString("%1 lanes of %2").arg(width, pcieText(speed, width).section(' ', 0, 1));
+        return QCoreApplication::translate("Disks", "%n lanes of %1", nullptr, width.toInt()).arg(pcieText(speed, width).section(' ', 0, 1));
     };
     const double mbps = laneMBps(gt(nowSpeed)) * nowWidth.toInt();
     QString now = QString("%1 (≈ %2 GB/s)").arg(lanes(nowSpeed, nowWidth), QLocale().toString(mbps / 1000, 'f', 1));
@@ -287,14 +287,18 @@ static QPair<QString, QString> pcieLink(const QString &device) {
     const double bestGt = portSpeed.isEmpty() ? gt(maxSpeed) : qMin(gt(maxSpeed), gt(portSpeed));
     const int bestWidth = portWidth.isEmpty() ? maxWidth.toInt() : qMin(maxWidth.toInt(), portWidth.toInt());
     if (gt(nowSpeed) >= bestGt && nowWidth.toInt() >= bestWidth)
-        now += gt(portSpeed) < gt(maxSpeed) || portWidth.toInt() < maxWidth.toInt() ? " · limited by the port" : " · full speed";
+        now += gt(portSpeed) < gt(maxSpeed) || portWidth.toInt() < maxWidth.toInt() ? QCoreApplication::translate("Disks", " · limited by the port") : QCoreApplication::translate("Disks", " · full speed");
     else
-        now += " · slower than both ends support";
+        now += QCoreApplication::translate("Disks", " · slower than both ends support");
     QStringList supported;
     if (!maxSpeed.isEmpty())
-        supported << "drive: " + lanes(maxSpeed, maxWidth);
+        supported << QCoreApplication::translate("Disks", "drive: %1").arg(lanes(maxSpeed, maxWidth));
+    // 19 Dec 2026: the port is the processor's or chipset's side. It can offer more lanes than the slot has wired
+    // (DeskMini X600: the Phoenix bridge says x8, the M.2 slot has 4), and sysfs cannot tell the slot's wiring.
     if (!portSpeed.isEmpty())
-        supported << "port: " + lanes(portSpeed, portWidth);
+        supported << (portWidth.toInt() > maxWidth.toInt()
+                      ? QCoreApplication::translate("Disks", "processor or chipset port: up to %1 (the slot itself may have fewer)").arg(lanes(portSpeed, portWidth))
+                      : QCoreApplication::translate("Disks", "port: %1").arg(lanes(portSpeed, portWidth)));
     return {now, supported.join(" · ")};
 }
 
