@@ -38,8 +38,8 @@ switchable skins instead of separate editions.
   found automatically.
 - **Your own downloads:** drop a CrystalDiskInfo zip or theme folder on the
   window.
-- **Language:** English and Czech. It follows Omarchy's language setting, or
-  the system language on other desktops.
+- **Language:** English by default; Czech can be picked in the Language
+  menu at the top.
 
 ## The anime themes
 

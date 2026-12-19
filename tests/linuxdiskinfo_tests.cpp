@@ -282,6 +282,18 @@ private slots:
         QVERIFY(translator.translate("Main", "Bad").isNull());
     }
 
+    void translatorIsEnglishUntilAnotherLanguageIsPicked()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/cs.json", R"({"Good": "Dobrý"})");
+        Translator translator(dir.path() + "/conf/language", dir.path());
+        QCOMPARE(translator.language(), QString("en"));
+        QVERIFY(translator.translate("Main", "Good").isNull());
+        translator.setLanguage("cs");
+        QCOMPARE(translator.language(), QString("cs"));
+        QCOMPARE(translator.translate("Main", "Good"), QString("Dobrý"));
+    }
+
     void czechCatalogParses()
     {
         QFile file(QFINDTESTDATA("../src/i18n/cs.json"));

@@ -8,10 +8,12 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
 
 Translator::Translator(const QString &languageFile, const QString &catalogDirectory, QObject *parent)
     : QTranslator(parent),
-      m_languageFile(languageFile.isEmpty() ? QDir::homePath() + "/.config/omarchy/language" : languageFile),
+      m_languageFile(languageFile.isEmpty() ? defaultLanguageFile() : languageFile),
       m_catalogDirectory(catalogDirectory) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
@@ -21,15 +23,17 @@ Translator::Translator(const QString &languageFile, const QString &catalogDirect
     reload();
 }
 
-// One registry code on the first line; anything else is English. Without
-// the file (any desktop but Omarchy, such as Bazzite) the system language
-// decides, so a Czech desktop gets Czech.
+// The app's own choice (19 Dec 2026, user: English by default, Czech as a pick
+// in the app's Language menu), not Omarchy's or the system language.
+QString Translator::defaultLanguageFile() {
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/linuxdiskinfo/language";
+}
+
+// One registry code on the first line; anything else, or no file, is English.
 QString Translator::readLanguage(const QString &path) {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        const QString system = QLocale::system().name().section('_', 0, 0);
-        return QFile::exists(":/i18n/" + system + ".json") ? system : QStringLiteral("en");
-    }
+    if (!file.open(QIODevice::ReadOnly))
+        return QStringLiteral("en");
     const QString code = QString::fromUtf8(file.readLine()).trimmed();
     static const QRegularExpression valid("^[a-z]{2,3}(-[A-Za-z]{2})?$");
     return valid.match(code).hasMatch() ? code : "en";
@@ -138,4 +142,14 @@ void Translator::reload() {
     QLocale::setDefault(locale);
     QGuiApplication::setLayoutDirection(locale.textDirection());
     emit changed();
+}
+
+// Picked in the Language menu: written to the language file, which the
+// watcher reloads (the window retranslates on changed()).
+void Translator::setLanguage(const QString &code) {
+    QDir().mkpath(QFileInfo(m_languageFile).absolutePath());
+    QSaveFile file(m_languageFile);
+    if (file.open(QIODevice::WriteOnly) && file.write(code.toUtf8() + "\n") > 0)
+        file.commit();
+    reload();
 }

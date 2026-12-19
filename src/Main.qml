@@ -122,6 +122,16 @@ ApplicationWindow {
                     }
                     ToolButton { text: qsTr("Refresh"); onClicked: monitor.refresh(true); ToolTip.visible: hovered; ToolTip.text: "F5" }
                     ToolButton { text: qsTr("Themes"); onClicked: picker.open(); ToolTip.visible: hovered; ToolTip.text: "T, [ ]" }
+                    ToolButton {
+                        // 19 Dec 2026: English by default, Czech as a choice; names in their own language so either can be found
+                        text: qsTr("Language")
+                        onClicked: languageMenu.popup(this, 0, height)
+                        Menu {
+                            id: languageMenu
+                            MenuItem { text: "English"; checkable: true; checked: translator.language === "en"; onTriggered: translator.setLanguage("en") }
+                            MenuItem { text: "Čeština"; checkable: true; checked: translator.language === "cs"; onTriggered: translator.setLanguage("cs") }
+                        }
+                    }
                     ToolButton { text: "ⓘ"; onClicked: { aboutDialog.showUpdateNotes = false; aboutDialog.open() } ToolTip.visible: hovered; ToolTip.text: qsTr("About and updates") }
                     ToolButton { text: "?"; onClicked: win.helpVisible = !win.helpVisible }
                 }

@@ -179,5 +179,6 @@
   " · slower than both ends support": " · pomaleji, než zvládnou obě strany",
   "drive: %1": "disk: %1",
   "port: %1": "port: %1",
-  "processor or chipset port: up to %1 (the slot itself may have fewer)": "port procesoru nebo čipsetu: až %1 (samotný slot jich může mít méně)"
+  "processor or chipset port: up to %1 (the slot itself may have fewer)": "port procesoru nebo čipsetu: až %1 (samotný slot jich může mít méně)",
+  "Language": "Jazyk"
 }

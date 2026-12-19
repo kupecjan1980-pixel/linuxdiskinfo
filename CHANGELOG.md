@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.12 — 2026-12-19
+
+- **English by default, Czech in a Language menu:** the app no longer follows Omarchy's or the system language. A new **Language** button at the top picks English or Čeština, the window switches at once and remembers the choice (~/.config/linuxdiskinfo/language).
+
 ## 0.2.11 — 2026-12-19
 
 - **PCIe port wording:** when the processor's or chipset's port offers more lanes than the drive uses (the DeskMini X600's M.2 port says x8 while the slot has 4), the Supported row now says "processor or chipset port: up to 8 lanes … (the slot itself may have fewer)" instead of a bare "port: 8 lanes", which read as if the slot had 8.
